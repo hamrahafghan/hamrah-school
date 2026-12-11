@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HamrahSchool.API/HamrahSchool.API.csproj" />
+    <Project Path="src/HamrahSchool.Core/HamrahSchool.Core.csproj" />
+    <Project Path="src/HamrahSchool.Infrastructure/HamrahSchool.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HamrahSchool.Tests/HamrahSchool.Tests.csproj" />
+  </Folder>
+</Solution>

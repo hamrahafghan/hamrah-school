@@ -1,0 +1,58 @@
+using HamrahSchool.Infrastructure.Data;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Controllers
+builder.Services.AddControllers();
+
+// OpenAPI
+builder.Services.AddOpenApi();
+
+// Database directory
+var databaseDirectory = Path.Combine(
+    builder.Environment.ContentRootPath,
+    "Data"
+);
+
+Directory.CreateDirectory(databaseDirectory);
+
+// SQLite connection
+var configuredConnectionString =
+    builder.Configuration.GetConnectionString("SchoolDatabase")
+    ?? throw new InvalidOperationException(
+        "SchoolDatabase connection string is missing."
+    );
+
+var sqliteConnection = new SqliteConnectionStringBuilder(
+    configuredConnectionString
+);
+
+if (!Path.IsPathRooted(sqliteConnection.DataSource))
+{
+    sqliteConnection.DataSource = Path.Combine(
+        builder.Environment.ContentRootPath,
+        sqliteConnection.DataSource
+    );
+}
+
+builder.Services.AddDbContext<SchoolDbContext>(options =>
+    options.UseSqlite(sqliteConnection.ConnectionString)
+);
+
+var app = builder.Build();
+
+// HTTP pipeline
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseHttpsRedirection();
+
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();

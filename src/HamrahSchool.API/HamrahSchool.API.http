@@ -1,0 +1,6 @@
+@HamrahSchool.API_HostAddress = http://localhost:5268
+
+GET {{HamrahSchool.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
