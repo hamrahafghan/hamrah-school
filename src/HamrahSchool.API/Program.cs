@@ -43,6 +43,15 @@ builder.Services.AddDbContext<SchoolDbContext>(options =>
 
 var app = builder.Build();
 
+// ثبت اطلاعات اولیه نصاب درسی
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider
+        .GetRequiredService<SchoolDbContext>();
+
+    await SchoolDataSeeder.SeedAsync(db);
+}
+
 // HTTP pipeline
 if (app.Environment.IsDevelopment())
 {
