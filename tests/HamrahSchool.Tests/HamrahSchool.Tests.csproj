@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\HamrahSchool.Core\HamrahSchool.Core.csproj" />
+    <ProjectReference Include="..\..\src\HamrahSchool.API\HamrahSchool.API.csproj" />
   </ItemGroup>
 
 </Project>

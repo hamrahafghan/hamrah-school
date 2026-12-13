@@ -17,9 +17,14 @@ public class SchoolDbContext : DbContext
     public DbSet<GradeSubject> GradeSubjects => Set<GradeSubject>();
 
     public DbSet<AcademicYear> AcademicYears => Set<AcademicYear>();
+    public DbSet<AcademicYearStatusHistory> AcademicYearStatusHistories
+        => Set<AcademicYearStatusHistory>();
     public DbSet<Grade> Grades => Set<Grade>();
     public DbSet<ClassSection> ClassSections => Set<ClassSection>();
     public DbSet<StudentEnrollment> StudentEnrollments => Set<StudentEnrollment>();
+    public DbSet<AcademicCalendarTemplate> AcademicCalendarTemplates
+    => Set<AcademicCalendarTemplate>();
+    public DbSet<Teacher> Teachers => Set<Teacher>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -36,6 +41,11 @@ public class SchoolDbContext : DbContext
                 .HasMaxLength(200)
                 .IsRequired();
 
+entity.Property(s => s.ClimateZone)
+    .HasConversion<int>()
+    .HasDefaultValue(HamrahSchool.Core.Enums.ClimateZone.Cold)
+    .HasSentinel((HamrahSchool.Core.Enums.ClimateZone)0)
+    .IsRequired();
             entity.Property(s => s.CreatedAtUtc)
                 .IsRequired();
 
@@ -44,6 +54,142 @@ public class SchoolDbContext : DbContext
 
             entity.HasIndex(s => s.Name);
         });
+        // Teachers
+modelBuilder.Entity<Teacher>(entity =>
+{
+    entity.ToTable("Teachers");
+
+    entity.HasKey(t => t.Id);
+
+    entity.Property(t => t.TeacherNumber)
+        .HasMaxLength(20)
+        .IsRequired();
+
+    entity.Property(t => t.FirstName)
+        .HasMaxLength(100)
+        .IsRequired();
+
+    entity.Property(t => t.LastName)
+        .HasMaxLength(100)
+        .IsRequired();
+
+    entity.Property(t => t.FatherName)
+        .HasMaxLength(100)
+        .IsRequired();
+
+    entity.Property(t => t.GrandfatherName)
+        .HasMaxLength(100);
+
+    entity.Property(t => t.Gender)
+        .HasConversion<int>()
+        .IsRequired();
+
+    entity.Property(t => t.NationalId)
+        .HasMaxLength(50);
+
+    entity.Property(t => t.PhoneNumber)
+        .HasMaxLength(30);
+
+    entity.Property(t => t.PermanentAddress)
+        .HasMaxLength(500);
+
+    entity.Property(t => t.CurrentAddress)
+        .HasMaxLength(500);
+
+    entity.Property(t => t.PhotoPath)
+        .HasMaxLength(500);
+
+    entity.Property(t => t.CreatedAtUtc)
+        .IsRequired();
+
+    entity.Property(t => t.IsActive)
+        .IsRequired();
+
+    entity.HasOne<School>()
+        .WithMany()
+        .HasForeignKey(t => t.SchoolId)
+        .OnDelete(DeleteBehavior.Restrict);
+
+    // شماره استاد در هر مکتب یکتا باشد.
+    entity.HasIndex(t => new
+    {
+        t.SchoolId,
+        t.TeacherNumber
+    }).IsUnique();
+
+    // شماره تذکره در هر مکتب یکتا باشد؛ ثبت آن اختیاری است.
+    entity.HasIndex(t => new
+    {
+        t.SchoolId,
+        t.NationalId
+    })
+    .IsUnique()
+    .HasFilter("\"NationalId\" IS NOT NULL AND \"NationalId\" <> ''");
+
+    entity.HasIndex(t => t.SchoolId);
+});
+        // Academic Calendar Templates
+modelBuilder.Entity<AcademicCalendarTemplate>(entity =>
+{
+    entity.ToTable("AcademicCalendarTemplates");
+
+    entity.HasKey(t => t.Id);
+
+    entity.Property(t => t.Name)
+        .HasMaxLength(100)
+        .IsRequired();
+
+    entity.Property(t => t.ClimateZone)
+        .HasConversion<int>()
+        .IsRequired();
+
+    entity.Property(t => t.TeachingEndOffset)
+        .IsRequired();
+
+    entity.Property(t => t.OrdinaryExamStartOffset)
+        .IsRequired();
+
+    entity.Property(t => t.OrdinaryExamEndOffset)
+        .IsRequired();
+
+    entity.Property(t => t.ResultsEntryOffset)
+        .IsRequired();
+
+    entity.Property(t => t.ResultsApprovalOffset)
+        .IsRequired();
+
+    entity.Property(t => t.ConditionalExamStartOffset)
+        .IsRequired();
+
+    entity.Property(t => t.ConditionalExamEndOffset)
+        .IsRequired();
+
+    entity.Property(t => t.ClosureOffset)
+        .IsRequired();
+
+    entity.Property(t => t.IsActive)
+        .IsRequired();
+
+    entity.Property(t => t.CreatedAtUtc)
+        .IsRequired();
+
+    entity.HasOne<School>()
+        .WithMany()
+        .HasForeignKey(t => t.SchoolId)
+        .OnDelete(DeleteBehavior.Restrict);
+
+    // هر منطقه در محدوده عمومی فقط یک الگوی فعال داشته باشد.
+    entity.HasIndex(t => t.ClimateZone)
+        .IsUnique()
+        .HasFilter("\"SchoolId\" IS NULL AND \"IsActive\" = 1");
+
+    // هر مکتب برای هر منطقه فقط یک الگوی اختصاصی فعال داشته باشد.
+    entity.HasIndex(t => new { t.SchoolId, t.ClimateZone })
+        .IsUnique()
+        .HasFilter("\"SchoolId\" IS NOT NULL AND \"IsActive\" = 1");
+
+    entity.HasIndex(t => t.SchoolId);
+});
 
         // Students
         modelBuilder.Entity<Student>(entity =>
@@ -229,10 +375,18 @@ public class SchoolDbContext : DbContext
                 .HasMaxLength(50)
                 .IsRequired();
 
+            entity.Property(a => a.StartDate)
+                .IsRequired();
+
+            // حفظ نام ستون قدیمی برای انتقال امن اطلاعات موجود.
+            entity.Property(a => a.ClosureDate)
+                .HasColumnName("EndDate")
+                .IsRequired();
+
             entity.Property(a => a.CreatedAtUtc)
                 .IsRequired();
 
-            entity.Property(a => a.IsActive)
+            entity.Property(a => a.Status)
                 .IsRequired();
 
             entity.HasOne<School>()
@@ -240,11 +394,121 @@ public class SchoolDbContext : DbContext
                 .HasForeignKey(a => a.SchoolId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            // نام هر سال تعلیمی در هر مکتب باید یکتا باشد.
             entity.HasIndex(a => new
             {
                 a.SchoolId,
                 a.Name
             }).IsUnique();
+
+            // در هر مکتب فقط یک سال تعلیمی فعال مجاز است.
+            entity.HasIndex(a => a.SchoolId)
+                .IsUnique()
+                .HasDatabaseName("UX_AcademicYears_OneActivePerSchool")
+                .HasFilter("\"Status\" = 2");
+        });
+
+        // Academic Year Status History
+        modelBuilder.Entity<AcademicYearStatusHistory>(entity =>
+        {
+            entity.ToTable("AcademicYearStatusHistories");
+
+            entity.HasKey(h => h.Id);
+
+            entity.Property(h => h.PreviousStatus)
+                .IsRequired(false);
+
+            entity.Property(h => h.NewStatus)
+                .IsRequired();
+
+            entity.Property(h => h.ChangedAtUtc)
+                .IsRequired();
+
+            entity.Property(h => h.Reason)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(h => h.ChangedByUserId)
+                .IsRequired(false);
+
+            entity.HasOne<AcademicYear>()
+                .WithMany()
+                .HasForeignKey(h => h.AcademicYearId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(h => new
+            {
+                h.AcademicYearId,
+                h.ChangedAtUtc
+            });
+        });
+
+        // Academic Calendar Templates
+        modelBuilder.Entity<AcademicCalendarTemplate>(entity =>
+        {
+            entity.ToTable("AcademicCalendarTemplates");
+
+            entity.HasKey(t => t.Id);
+
+            entity.Property(t => t.Name)
+                .HasMaxLength(100)
+                .IsRequired();
+
+            entity.Property(t => t.ClimateZone)
+                .HasConversion<int>()
+                .IsRequired();
+
+            entity.Property(t => t.TeachingEndOffset)
+                .IsRequired();
+
+            entity.Property(t => t.OrdinaryExamStartOffset)
+                .IsRequired();
+
+            entity.Property(t => t.OrdinaryExamEndOffset)
+                .IsRequired();
+
+            entity.Property(t => t.ResultsEntryOffset)
+                .IsRequired();
+
+            entity.Property(t => t.ResultsApprovalOffset)
+                .IsRequired();
+
+            entity.Property(t => t.ConditionalExamStartOffset)
+                .IsRequired();
+
+            entity.Property(t => t.ConditionalExamEndOffset)
+                .IsRequired();
+
+            entity.Property(t => t.ClosureOffset)
+                .IsRequired();
+
+            entity.Property(t => t.IsActive)
+                .IsRequired();
+
+            entity.Property(t => t.CreatedAtUtc)
+                .IsRequired();
+
+            // ارتباط با مکتب؛ حذف مکتب دارای الگوی تقویم ممنوع است.
+            entity.HasOne<School>()
+                .WithMany()
+                .HasForeignKey(t => t.SchoolId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // در هر منطقه فقط یک الگوی عمومی فعال مجاز است.
+            entity.HasIndex(t => t.ClimateZone)
+                .IsUnique()
+                .HasFilter("\"SchoolId\" IS NULL AND \"IsActive\" = 1");
+
+            // برای هر مکتب و منطقه فقط یک الگوی اختصاصی فعال مجاز است.
+            entity.HasIndex(t => new
+            {
+                t.SchoolId,
+                t.ClimateZone
+            })
+                .IsUnique()
+                .HasFilter("\"SchoolId\" IS NOT NULL AND \"IsActive\" = 1");
+
+            entity.HasIndex(t => t.SchoolId);
         });
 
         // Grades

@@ -1,3 +1,4 @@
+using HamrahSchool.API.Services;
 using HamrahSchool.Infrastructure.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +7,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Controllers
 builder.Services.AddControllers();
+
+builder.Services.AddScoped<TeacherService>();
 
 // OpenAPI
 builder.Services.AddOpenApi();
@@ -40,6 +43,9 @@ if (!Path.IsPathRooted(sqliteConnection.DataSource))
 builder.Services.AddDbContext<SchoolDbContext>(options =>
     options.UseSqlite(sqliteConnection.ConnectionString)
 );
+
+builder.Services.AddScoped<AcademicYearProcessor>();
+builder.Services.AddHostedService<AcademicYearAutomationService>();
 
 var app = builder.Build();
 

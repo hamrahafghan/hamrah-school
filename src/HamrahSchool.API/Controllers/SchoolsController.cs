@@ -1,5 +1,6 @@
 using HamrahSchool.API.Contracts.Schools;
 using HamrahSchool.Core.Entities;
+using HamrahSchool.Core.Enums;
 using HamrahSchool.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,7 @@ public class SchoolsController : ControllerBase
             .Select(s => new SchoolResponse(
                 s.Id,
                 s.Name,
+                s.ClimateZone,
                 s.CreatedAtUtc,
                 s.IsActive
             ))
@@ -46,13 +48,17 @@ public class SchoolsController : ControllerBase
             .Select(s => new SchoolResponse(
                 s.Id,
                 s.Name,
+                s.ClimateZone,
                 s.CreatedAtUtc,
                 s.IsActive
             ))
             .FirstOrDefaultAsync(cancellationToken);
 
         if (school is null)
-            return NotFound(new { message = "مکتب موردنظر پیدا نشد." });
+            return NotFound(new
+            {
+                message = "مکتب موردنظر پیدا نشد."
+            });
 
         return Ok(school);
     }
@@ -78,7 +84,17 @@ public class SchoolsController : ControllerBase
             });
         }
 
-        var school = new School(request.Name);
+        if (!Enum.IsDefined(request.ClimateZone))
+        {
+            return BadRequest(new
+            {
+                message = "منطقه تعلیمی نامعتبر است."
+            });
+        }
+
+        var school = new School(
+            request.Name,
+            request.ClimateZone);
 
         _dbContext.Schools.Add(school);
 
@@ -87,6 +103,7 @@ public class SchoolsController : ControllerBase
         var response = new SchoolResponse(
             school.Id,
             school.Name,
+            school.ClimateZone,
             school.CreatedAtUtc,
             school.IsActive
         );

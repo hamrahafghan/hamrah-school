@@ -166,10 +166,17 @@ public static class SchoolDataSeeder
             if (academicYearKeys.Contains(key))
                 continue;
 
-            db.AcademicYears.Add(new AcademicYear(
+            var initialAcademicYear = new AcademicYear(
                 schoolId,
-                AcademicYearName
-            ));
+                AcademicYearName,
+                new DateOnly(2026, 3, 21),
+                new DateOnly(2027, 3, 20)
+            );
+
+            // سال اولیه مکتب باید فعال باشد.
+            initialAcademicYear.Activate();
+
+            db.AcademicYears.Add(initialAcademicYear);
 
             academicYearKeys.Add(key);
         }
