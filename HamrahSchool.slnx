@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/HamrahSchool.API/HamrahSchool.API.csproj" />
     <Project Path="src/HamrahSchool.Core/HamrahSchool.Core.csproj" />
+    <Project Path="src/HamrahSchool.Desktop/HamrahSchool.Desktop.csproj" />
     <Project Path="src/HamrahSchool.Infrastructure/HamrahSchool.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">

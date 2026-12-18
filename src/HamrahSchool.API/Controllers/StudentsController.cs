@@ -1,3 +1,5 @@
+using System.Data;
+using System.Globalization;
 using HamrahSchool.API.Contracts.Students;
 using HamrahSchool.Core.Entities;
 using HamrahSchool.Infrastructure.Data;
@@ -17,139 +19,28 @@ public class StudentsController : ControllerBase
         _dbContext = dbContext;
     }
 
-    // دریافت فهرست شاگردان فعال یک مکتب
+    // دریافت فهرست شاگردان فعال با جستجو و صفحه‌بندی
     [HttpGet]
-    public async Task<ActionResult<IReadOnlyList<StudentResponse>>> GetAll(
+    public async Task<ActionResult<StudentListResponse>> GetAll(
         Guid schoolId,
-        CancellationToken cancellationToken)
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        CancellationToken cancellationToken = default)
     {
-        var schoolExists = await _dbContext.Schools
-            .AnyAsync(s => s.Id == schoolId, cancellationToken);
-
-        if (!schoolExists)
-            return NotFound(new { message = "مکتب موردنظر پیدا نشد." });
-
-        var records = await (
-            from student in _dbContext.Students.AsNoTracking()
-
-            join enrollment in _dbContext.StudentEnrollments.AsNoTracking()
-                on student.Id equals enrollment.StudentId
-
-            join section in _dbContext.ClassSections.AsNoTracking()
-                on enrollment.ClassSectionId equals section.Id
-
-            join academicYear in _dbContext.AcademicYears.AsNoTracking()
-                on section.AcademicYearId equals academicYear.Id
-
-            where academicYear.SchoolId == schoolId
-                  && enrollment.Status == EnrollmentStatus.Active
-
-            orderby student.Name
-
-            select new
-            {
-                Student = student,
-                Enrollment = enrollment
-            }
-        ).ToListAsync(cancellationToken);
-
-        var students = records
-            .Select(record => ToResponse(
-                record.Student,
-                record.Enrollment))
-            .ToList();
-
-        return Ok(students);
-    }
-
-    // دریافت مشخصات یک شاگرد در سوابق مکتب
-    [HttpGet("{id:guid}")]
-    public async Task<ActionResult<StudentResponse>> GetById(
-        Guid schoolId,
-        Guid id,
-        CancellationToken cancellationToken)
-    {
-        var record = await (
-            from student in _dbContext.Students.AsNoTracking()
-
-            join enrollment in _dbContext.StudentEnrollments.AsNoTracking()
-                on student.Id equals enrollment.StudentId
-
-            join section in _dbContext.ClassSections.AsNoTracking()
-                on enrollment.ClassSectionId equals section.Id
-
-            join academicYear in _dbContext.AcademicYears.AsNoTracking()
-                on section.AcademicYearId equals academicYear.Id
-
-            where student.Id == id
-                  && academicYear.SchoolId == schoolId
-
-            orderby
-                enrollment.Status == EnrollmentStatus.Active descending,
-                enrollment.EnrolledAtUtc descending
-
-            select new
-            {
-                Student = student,
-                Enrollment = enrollment
-            }
-        ).FirstOrDefaultAsync(cancellationToken);
-
-        if (record is null)
-        {
-            return NotFound(new
-            {
-                message = "شاگرد موردنظر در سوابق این مکتب پیدا نشد."
-            });
-        }
-
-        return Ok(ToResponse(record.Student, record.Enrollment));
-    }
-
-    // ثبت شاگرد جدید همراه با ثبت‌نام در بخش صنفی
-    [HttpPost]
-    public async Task<ActionResult<StudentResponse>> Create(
-        Guid schoolId,
-        CreateStudentRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(request.Name))
+        if (page < 1)
         {
             return BadRequest(new
             {
-                message = "نام شاگرد الزامی است."
+                message = "شماره صفحه باید حداقل ۱ باشد."
             });
         }
 
-        if (request.Name.Trim().Length > 150)
+        if (pageSize < 1 || pageSize > 100)
         {
             return BadRequest(new
             {
-                message = "نام شاگرد نمی‌تواند بیشتر از ۱۵۰ حرف باشد."
-            });
-        }
-
-        if (string.IsNullOrWhiteSpace(request.FatherName))
-        {
-            return BadRequest(new
-            {
-                message = "نام پدر شاگرد الزامی است."
-            });
-        }
-
-        if (request.FatherName.Trim().Length > 150)
-        {
-            return BadRequest(new
-            {
-                message = "نام پدر نمی‌تواند بیشتر از ۱۵۰ حرف باشد."
-            });
-        }
-
-        if (request.ClassSectionId == Guid.Empty)
-        {
-            return BadRequest(new
-            {
-                message = "انتخاب بخش صنفی الزامی است."
+                message = "اندازه صفحه باید بین ۱ تا ۱۰۰ باشد."
             });
         }
 
@@ -164,34 +55,186 @@ public class StudentsController : ControllerBase
             });
         }
 
-        // بررسی تعلق بخش صنفی به مکتب و سال تعلیمی فعال
-        var sectionBelongsToSchool = await _dbContext.ClassSections
-            .AnyAsync(
-                section =>
-                    section.Id == request.ClassSectionId
-                    && section.IsActive
-                    && _dbContext.AcademicYears.Any(
-                        year =>
-                            year.Id == section.AcademicYearId
-                            && year.SchoolId == schoolId
-                            && year.IsActive),
-                cancellationToken);
+        var query =
+            from schoolRecord in _dbContext.StudentSchoolRecords.AsNoTracking()
 
-        if (!sectionBelongsToSchool)
-        {
-            return BadRequest(new
+            join student in _dbContext.Students.AsNoTracking()
+                on schoolRecord.StudentId equals student.Id
+
+            join enrollment in _dbContext.StudentEnrollments.AsNoTracking()
+                on schoolRecord.Id equals enrollment.StudentSchoolRecordId
+
+            join academicYear in _dbContext.AcademicYears.AsNoTracking()
+                on enrollment.AcademicYearId equals academicYear.Id
+
+            where schoolRecord.SchoolId == schoolId
+                  && schoolRecord.Status == StudentSchoolRecordStatus.Active
+                  && student.IsActive
+                  && enrollment.Status == EnrollmentStatus.Active
+                  && academicYear.SchoolId == schoolId
+                  && academicYear.Status ==
+                     HamrahSchool.Core.Enums.AcademicYearStatus.Active
+
+            select new
             {
-                message = "بخش صنفی انتخاب‌شده معتبر نیست یا به این مکتب تعلق ندارد."
+                Student = student,
+                SchoolRecord = schoolRecord,
+                Enrollment = enrollment
+            };
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+
+            query = query.Where(item =>
+                item.Student.Name.Contains(term)
+                || item.Student.FatherName.Contains(term)
+                || item.SchoolRecord.StudentNumber.Contains(term)
+                || (item.SchoolRecord.FoundationNumber != null
+                    && item.SchoolRecord.FoundationNumber.Contains(term)));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        var records = await query
+            .OrderBy(item => item.Student.Name)
+            .ThenBy(item => item.SchoolRecord.StudentNumber)
+            .ThenBy(item => item.Student.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        var students = records
+            .Select(item => ToResponse(
+                item.Student,
+                item.SchoolRecord,
+                item.Enrollment))
+            .ToList();
+
+        return Ok(new StudentListResponse(
+            students,
+            totalCount,
+            page,
+            pageSize));
+    }
+
+    // دریافت مشخصات شاگرد در پرونده یک مکتب
+    [HttpGet("{id:guid}")]
+    public async Task<ActionResult<StudentResponse>> GetById(
+        Guid schoolId,
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var record = await (
+            from schoolRecord in _dbContext.StudentSchoolRecords.AsNoTracking()
+
+            join student in _dbContext.Students.AsNoTracking()
+                on schoolRecord.StudentId equals student.Id
+
+            join enrollment in _dbContext.StudentEnrollments.AsNoTracking()
+                on schoolRecord.Id equals enrollment.StudentSchoolRecordId
+            join academicYear in _dbContext.AcademicYears.AsNoTracking()
+                on enrollment.AcademicYearId equals academicYear.Id
+
+            where schoolRecord.SchoolId == schoolId
+                  && student.Id == id
+                  && schoolRecord.Status == StudentSchoolRecordStatus.Active
+                  && student.IsActive
+                  && enrollment.Status == EnrollmentStatus.Active
+                  && academicYear.SchoolId == schoolId
+                  && academicYear.Status == HamrahSchool.Core.Enums.AcademicYearStatus.Active
+
+            orderby
+                enrollment.Status == EnrollmentStatus.Active descending,
+                enrollment.EnrolledAtUtc descending
+
+            select new
+            {
+                Student = student,
+                SchoolRecord = schoolRecord,
+                Enrollment = enrollment
+            }
+        ).FirstOrDefaultAsync(cancellationToken);
+
+        if (record is null)
+        {
+            return NotFound(new
+            {
+                message = "شاگرد موردنظر در سوابق این مکتب پیدا نشد."
             });
         }
 
-        // ایجاد موجودیت شاگرد
-        var student = new Student(
-            request.Name,
-            request.FatherName
-        );
+        return Ok(ToResponse(
+            record.Student,
+            record.SchoolRecord,
+            record.Enrollment));
+    }
 
-        // ذخیره مشخصات عمومی و خانوادگی
+
+    // ویرایش مشخصات شاگرد و شماره اساس پرونده در همین مکتب
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(
+        Guid schoolId,
+        Guid id,
+        UpdateStudentRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.Name)
+            || request.Name.Trim().Length > 150)
+        {
+            return BadRequest(new
+            {
+                message = "نام شاگرد الزامی است و نباید بیشتر از ۱۵۰ حرف باشد."
+            });
+        }
+
+        if (string.IsNullOrWhiteSpace(request.FatherName)
+            || request.FatherName.Trim().Length > 150)
+        {
+            return BadRequest(new
+            {
+                message = "نام پدر الزامی است و نباید بیشتر از ۱۵۰ حرف باشد."
+            });
+        }
+
+        if (request.FoundationNumber?.Trim().Length > 100)
+        {
+            return BadRequest(new
+            {
+                message = "شماره اساس نمی‌تواند بیشتر از ۱۰۰ حرف باشد."
+            });
+        }
+
+        var schoolRecord = await _dbContext.StudentSchoolRecords
+            .FirstOrDefaultAsync(
+                record => record.SchoolId == schoolId
+                          && record.StudentId == id,
+                cancellationToken);
+
+        if (schoolRecord is null)
+        {
+            return NotFound(new
+            {
+                message = "پرونده شاگرد در این مکتب پیدا نشد."
+            });
+        }
+
+        var student = await _dbContext.Students
+            .FirstOrDefaultAsync(
+                item => item.Id == id,
+                cancellationToken);
+
+        if (student is null)
+        {
+            return NotFound(new
+            {
+                message = "شاگرد موردنظر پیدا نشد."
+            });
+        }
+
+        student.SetName(request.Name);
+        student.SetFatherName(request.FatherName);
+
         student.UpdatePersonalInformation(
             request.BirthYear,
             request.FatherOccupation,
@@ -199,13 +242,11 @@ public class StudentsController : ControllerBase
             request.FatherTongue,
             request.StudentTazkiraNumber,
             request.FatherTazkiraNumber,
-            request.FoundationNumber,
             request.FatherEducationLevel,
             request.HealthStatus,
             request.PhotoPath
         );
 
-        // ذخیره مشخصات تکمیلی کارت سوانح
         student.UpdateCardInformation(
             request.GrandfatherName,
             request.MotherName,
@@ -223,18 +264,294 @@ public class StudentsController : ControllerBase
             request.PermanentAddress
         );
 
-        // ایجاد ثبت‌نام فعال شاگرد در بخش صنفی
+        schoolRecord.UpdateFoundationNumber(request.FoundationNumber);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
+    }
+
+    // ثبت شاگرد جدید، ایجاد پرونده مکتبی و ثبت‌نام سال تعلیمی
+    [HttpPost]
+    public async Task<ActionResult<StudentResponse>> Create(
+        Guid schoolId,
+        CreateStudentRequest request,
+        CancellationToken cancellationToken)
+    {
+        // نام و نام پدر فقط هنگام ایجاد هویت جدید الزامی هستند.
+        if (!request.StudentId.HasValue)
+        {
+            if (string.IsNullOrWhiteSpace(request.Name))
+            {
+                return BadRequest(new
+                {
+                    message = "نام شاگرد الزامی است."
+                });
+            }
+
+            if (request.Name.Trim().Length > 150)
+            {
+                return BadRequest(new
+                {
+                    message = "نام شاگرد نمی‌تواند بیشتر از ۱۵۰ حرف باشد."
+                });
+            }
+
+            if (string.IsNullOrWhiteSpace(request.FatherName))
+            {
+                return BadRequest(new
+                {
+                    message = "نام پدر شاگرد الزامی است."
+                });
+            }
+
+            if (request.FatherName.Trim().Length > 150)
+            {
+                return BadRequest(new
+                {
+                    message = "نام پدر نمی‌تواند بیشتر از ۱۵۰ حرف باشد."
+                });
+            }
+        }
+
+        if (request.ClassSectionId == Guid.Empty)
+        {
+            return BadRequest(new
+            {
+                message = "انتخاب بخش صنفی الزامی است."
+            });
+        }
+
+        var admissionDate = request.AdmissionDate
+            ?? DateOnly.FromDateTime(DateTime.UtcNow);
+
+        if (admissionDate == default)
+        {
+            return BadRequest(new
+            {
+                message = "تاریخ شمولیت معتبر نیست."
+            });
+        }
+
+        var schoolExists = await _dbContext.Schools
+            .AnyAsync(s => s.Id == schoolId, cancellationToken);
+
+        if (!schoolExists)
+        {
+            return NotFound(new
+            {
+                message = "مکتب موردنظر پیدا نشد."
+            });
+        }
+
+        // دریافت بخش صنفی و سال تعلیمی مربوط به آن
+        var section = await (
+            from classSection in _dbContext.ClassSections.AsNoTracking()
+
+            join academicYear in _dbContext.AcademicYears.AsNoTracking()
+                on classSection.AcademicYearId equals academicYear.Id
+
+            where classSection.Id == request.ClassSectionId
+                  && classSection.IsActive
+                  && academicYear.SchoolId == schoolId
+                  && academicYear.Status ==
+                     HamrahSchool.Core.Enums.AcademicYearStatus.Active
+
+            select new
+            {
+                ClassSectionId = classSection.Id,
+                AcademicYearId = academicYear.Id
+            }
+        ).FirstOrDefaultAsync(cancellationToken);
+
+        if (section is null)
+        {
+            return BadRequest(new
+            {
+                message = "بخش صنفی انتخاب‌شده معتبر نیست یا به سال تعلیمی فعال این مکتب تعلق ندارد."
+            });
+        }
+
+        // تراکنش برای جلوگیری از تولید شماره شاگردی تکراری
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
+
+        Student student;
+        StudentSchoolRecord schoolRecord;
+
+        if (request.StudentId.HasValue)
+        {
+            // استفاده از هویت اصلی شاگرد موجود
+            var existingStudent = await _dbContext.Students
+                .FirstOrDefaultAsync(
+                    s => s.Id == request.StudentId.Value,
+                    cancellationToken);
+
+            if (existingStudent is null)
+            {
+                return NotFound(new
+                {
+                    message = "شاگرد با شناسه ارسال‌شده پیدا نشد."
+                });
+            }
+
+            student = existingStudent;
+
+            // بررسی پرونده شاگرد در همین مکتب
+            var existingSchoolRecord = await _dbContext.StudentSchoolRecords
+                .FirstOrDefaultAsync(
+                    r => r.StudentId == student.Id
+                         && r.SchoolId == schoolId,
+                    cancellationToken);
+
+            if (existingSchoolRecord is null)
+            {
+                // شاگرد در مکتب دیگری پرونده دارد؛
+                // برای این مکتب پرونده جدید ایجاد می‌شود.
+                var studentNumber = await GenerateStudentNumberAsync(
+                    schoolId,
+                    cancellationToken);
+
+                schoolRecord = new StudentSchoolRecord(
+                    student.Id,
+                    schoolId,
+                    studentNumber,
+                    request.FoundationNumber,
+                    admissionDate);
+
+                _dbContext.StudentSchoolRecords.Add(schoolRecord);
+            }
+            else
+            {
+                schoolRecord = existingSchoolRecord;
+
+                if (schoolRecord.Status == StudentSchoolRecordStatus.Graduated
+                    || schoolRecord.Status == StudentSchoolRecordStatus.Dismissed)
+                {
+                    return BadRequest(new
+                    {
+                        message = "برای پرونده فارغ‌شده یا منفک‌شده ثبت‌نام جدید مجاز نیست."
+                    });
+                }
+
+                if (schoolRecord.Status != StudentSchoolRecordStatus.Active
+                    && schoolRecord.Status != StudentSchoolRecordStatus.Absent
+                    && schoolRecord.Status != StudentSchoolRecordStatus.Withdrawn)
+                {
+                    return BadRequest(new
+                    {
+                        message = "وضعیت فعلی پرونده اجازه ثبت‌نام مجدد نمی‌دهد."
+                    });
+                }
+            }
+        }
+        else
+        {
+            // ایجاد هویت اصلی شاگرد جدید
+            student = new Student(
+                request.Name!,
+                request.FatherName!);
+
+            student.UpdatePersonalInformation(
+                request.BirthYear,
+                request.FatherOccupation,
+                request.MotherTongue,
+                request.FatherTongue,
+                request.StudentTazkiraNumber,
+                request.FatherTazkiraNumber,
+                request.FatherEducationLevel,
+                request.HealthStatus,
+                request.PhotoPath
+            );
+
+            student.UpdateCardInformation(
+                request.GrandfatherName,
+                request.MotherName,
+                request.BirthDate,
+                request.BirthPlace,
+                request.Province,
+                request.District,
+                request.Village,
+                request.Gender,
+                request.Nationality,
+                request.Religion,
+                request.GuardianName,
+                request.GuardianPhone,
+                request.CurrentAddress,
+                request.PermanentAddress
+            );
+
+            var studentNumber = await GenerateStudentNumberAsync(
+                schoolId,
+                cancellationToken);
+
+            schoolRecord = new StudentSchoolRecord(
+                student.Id,
+                schoolId,
+                studentNumber,
+                request.FoundationNumber,
+                admissionDate
+            );
+
+            _dbContext.Students.Add(student);
+            _dbContext.StudentSchoolRecords.Add(schoolRecord);
+        }
+
+        // جلوگیری از ثبت‌نام تکراری همین پرونده در همین سال
+        var enrollmentExists = await _dbContext.StudentEnrollments
+            .AnyAsync(
+                e => e.StudentSchoolRecordId == schoolRecord.Id
+                     && e.AcademicYearId == section.AcademicYearId,
+                cancellationToken);
+
+        if (enrollmentExists)
+        {
+            return Conflict(new
+            {
+                message = "این شاگرد قبلاً در سال تعلیمی فعال ثبت‌نام شده است."
+            });
+        }
+
+        // فعال‌سازی دوباره پرونده و ثبت تاریخچه تغییر وضعیت
+        if (schoolRecord.Status == StudentSchoolRecordStatus.Absent
+            || schoolRecord.Status == StudentSchoolRecordStatus.Withdrawn)
+        {
+            var previousStatus = schoolRecord.Status;
+
+            var reason = previousStatus == StudentSchoolRecordStatus.Absent
+                ? "شاگرد پس از محرومیت از امتحان، در سال تعلیمی جدید دوباره ثبت‌نام شد."
+                : "شاگرد پس از ترک‌تحصیل، در سال تعلیمی جدید دوباره ثبت‌نام شد.";
+
+            schoolRecord.ChangeStatus(StudentSchoolRecordStatus.Active);
+
+            var statusHistory = new StudentSchoolRecordStatusHistory(
+                schoolRecord.Id,
+                previousStatus,
+                StudentSchoolRecordStatus.Active,
+                reason);
+
+            _dbContext.StudentSchoolRecordStatusHistories.Add(statusHistory);
+        }
+
+        // ایجاد ثبت‌نام جدید در سال تعلیمی
         var enrollment = new StudentEnrollment(
-            student.Id,
-            request.ClassSectionId
+            schoolRecord.Id,
+            section.AcademicYearId,
+            section.ClassSectionId
         );
 
-        _dbContext.Students.Add(student);
         _dbContext.StudentEnrollments.Add(enrollment);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        var response = ToResponse(student, enrollment);
+        await transaction.CommitAsync(cancellationToken);
+
+        var response = ToResponse(
+            student,
+            schoolRecord,
+            enrollment);
 
         return CreatedAtAction(
             nameof(GetById),
@@ -247,52 +564,237 @@ public class StudentsController : ControllerBase
         );
     }
 
-    // تبدیل اطلاعات شاگرد و ثبت‌نام به پاسخ API
-   private static StudentResponse ToResponse(
-    Student student,
-    StudentEnrollment enrollment)
-{
-    return new StudentResponse(
-        student.Id,
-        enrollment.Id,
-        enrollment.ClassSectionId,
-        enrollment.EnrolledAtUtc,
-        enrollment.Status,
 
-        student.Name,
-        student.FatherName,
-        student.GrandfatherName,
-        student.MotherName,
-        student.BirthDate,
-        student.BirthYear,
-        student.BirthPlace,
+    // تغییر صنف شاگرد در جریان سال تعلیمی همراه با ثبت تاریخچه
+    [HttpPut("{id:guid}/class-section")]
+    public async Task<IActionResult> ChangeClassSection(
+        Guid schoolId,
+        Guid id,
+        ChangeStudentClassSectionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.ClassSectionId == Guid.Empty)
+        {
+            return BadRequest(new
+            {
+                message = "انتخاب صنف جدید الزامی است."
+            });
+        }
 
-        student.Province,
-        student.District,
-        student.Village,
-        student.CurrentAddress,
-        student.PermanentAddress,
+        if (string.IsNullOrWhiteSpace(request.Reason))
+        {
+            return BadRequest(new
+            {
+                message = "دلیل تغییر صنف الزامی است."
+            });
+        }
 
-        student.Gender,
-        student.Nationality,
-        student.Religion,
+        if (request.Reason.Trim().Length > 500)
+        {
+            return BadRequest(new
+            {
+                message = "دلیل تغییر صنف نمی‌تواند بیشتر از ۵۰۰ حرف باشد."
+            });
+        }
 
-        student.FatherOccupation,
-        student.FatherEducationLevel,
-        student.MotherTongue,
-        student.FatherTongue,
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                IsolationLevel.Serializable,
+                cancellationToken);
 
-        student.StudentTazkiraNumber,
-        student.FatherTazkiraNumber,
-        student.FoundationNumber,
+        var schoolRecord = await _dbContext.StudentSchoolRecords
+            .FirstOrDefaultAsync(
+                record => record.SchoolId == schoolId
+                          && record.StudentId == id,
+                cancellationToken);
 
-        student.GuardianName,
-        student.GuardianPhone,
+        if (schoolRecord is null)
+        {
+            return NotFound(new
+            {
+                message = "پرونده شاگرد در این مکتب پیدا نشد."
+            });
+        }
 
-        student.HealthStatus,
-        student.PhotoPath,
+        if (schoolRecord.Status != StudentSchoolRecordStatus.Active)
+        {
+            return Conflict(new
+            {
+                message = "تغییر صنف فقط برای پرونده‌های فعال مجاز است."
+            });
+        }
 
-        student.CreatedAtUtc,
-        student.IsActive
-    );
-}}
+        var studentIsActive = await _dbContext.Students
+            .AnyAsync(
+                student => student.Id == id && student.IsActive,
+                cancellationToken);
+
+        if (!studentIsActive)
+        {
+            return Conflict(new
+            {
+                message = "هویت اصلی این شاگرد غیرفعال است."
+            });
+        }
+
+        var enrollment = await (
+            from item in _dbContext.StudentEnrollments
+
+            join academicYear in _dbContext.AcademicYears
+                on item.AcademicYearId equals academicYear.Id
+
+            where item.StudentSchoolRecordId == schoolRecord.Id
+                  && item.Status == EnrollmentStatus.Active
+                  && academicYear.SchoolId == schoolId
+                  && academicYear.Status ==
+                     HamrahSchool.Core.Enums.AcademicYearStatus.Active
+
+            select item
+        ).FirstOrDefaultAsync(cancellationToken);
+
+        if (enrollment is null)
+        {
+            return Conflict(new
+            {
+                message = "برای این شاگرد ثبت‌نام فعال در سال تعلیمی جاری پیدا نشد."
+            });
+        }
+
+        var newSection = await _dbContext.ClassSections
+            .FirstOrDefaultAsync(
+                section => section.Id == request.ClassSectionId
+                           && section.AcademicYearId == enrollment.AcademicYearId
+                           && section.IsActive,
+                cancellationToken);
+
+        if (newSection is null)
+        {
+            return BadRequest(new
+            {
+                message = "صنف جدید معتبر نیست، غیرفعال است یا به سال تعلیمی جاری تعلق ندارد."
+            });
+        }
+
+        if (enrollment.ClassSectionId == newSection.Id)
+        {
+            return BadRequest(new
+            {
+                message = "شاگرد هم‌اکنون در همین صنف ثبت‌نام است."
+            });
+        }
+
+        var previousClassSectionId = enrollment.ClassSectionId;
+
+        enrollment.ChangeClassSection(newSection.Id);
+
+        var history = new StudentEnrollmentClassChange(
+            enrollment.Id,
+            enrollment.AcademicYearId,
+            previousClassSectionId,
+            newSection.Id,
+            request.Reason);
+
+        _dbContext.StudentEnrollmentClassChanges.Add(history);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return NoContent();
+    }
+
+    // تولید شماره شاگردی بر اساس آخرین شماره همین مکتب
+    private async Task<string> GenerateStudentNumberAsync(
+        Guid schoolId,
+        CancellationToken cancellationToken)
+    {
+        var existingNumbers = await _dbContext.StudentSchoolRecords
+            .Where(record => record.SchoolId == schoolId)
+            .Select(record => record.StudentNumber)
+            .ToListAsync(cancellationToken);
+
+        var highestNumber = existingNumbers
+            .Select(ParseStudentNumber)
+            .DefaultIfEmpty(0)
+            .Max();
+
+        return $"STD-{highestNumber + 1:D4}";
+    }
+
+    private static int ParseStudentNumber(string studentNumber)
+    {
+        if (studentNumber.StartsWith(
+                "STD-",
+                StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(
+                studentNumber.AsSpan(4),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out var number))
+        {
+            return number;
+        }
+
+        return 0;
+    }
+
+    // تبدیل موجودیت‌ها به پاسخ API
+    private static StudentResponse ToResponse(
+        Student student,
+        StudentSchoolRecord schoolRecord,
+        StudentEnrollment enrollment)
+    {
+        return new StudentResponse(
+            student.Id,
+
+            schoolRecord.Id,
+            schoolRecord.SchoolId,
+            schoolRecord.StudentNumber,
+            schoolRecord.FoundationNumber,
+            schoolRecord.AdmissionDate,
+            schoolRecord.Status,
+
+            enrollment.Id,
+            enrollment.AcademicYearId,
+            enrollment.ClassSectionId,
+            enrollment.EnrolledAtUtc,
+            enrollment.EndedAtUtc,
+            enrollment.Status,
+
+            student.Name,
+            student.FatherName,
+            student.GrandfatherName,
+            student.MotherName,
+            student.BirthDate,
+            student.BirthYear,
+            student.BirthPlace,
+
+            student.Province,
+            student.District,
+            student.Village,
+            student.CurrentAddress,
+            student.PermanentAddress,
+
+            student.Gender,
+            student.Nationality,
+            student.Religion,
+
+            student.FatherOccupation,
+            student.FatherEducationLevel,
+            student.MotherTongue,
+            student.FatherTongue,
+
+            student.StudentTazkiraNumber,
+            student.FatherTazkiraNumber,
+
+            student.GuardianName,
+            student.GuardianPhone,
+
+            student.HealthStatus,
+            student.PhotoPath,
+
+            student.CreatedAtUtc,
+            student.IsActive
+        );
+    }
+}

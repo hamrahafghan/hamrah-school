@@ -13,8 +13,13 @@ public class StudentEnrollment
 {
     public Guid Id { get; private set; }
 
-    public Guid StudentId { get; private set; }
+    // ارتباط با پرونده اداری شاگرد در یک مکتب
+    public Guid StudentSchoolRecordId { get; private set; }
 
+    // سال تعلیمی ثبت‌نام
+    public Guid AcademicYearId { get; private set; }
+
+    // بخش صنفی
     public Guid ClassSectionId { get; private set; }
 
     public DateTime EnrolledAtUtc { get; private set; }
@@ -27,20 +32,43 @@ public class StudentEnrollment
     {
     }
 
-    public StudentEnrollment(Guid studentId, Guid classSectionId)
+    public StudentEnrollment(
+        Guid studentSchoolRecordId,
+        Guid academicYearId,
+        Guid classSectionId)
     {
-        if (studentId == Guid.Empty)
-            throw new ArgumentException("شاگرد معتبر نیست.");
+        if (studentSchoolRecordId == Guid.Empty)
+            throw new ArgumentException("پرونده اداری شاگرد معتبر نیست.");
+
+        if (academicYearId == Guid.Empty)
+            throw new ArgumentException("سال تعلیمی معتبر نیست.");
 
         if (classSectionId == Guid.Empty)
             throw new ArgumentException("بخش صنف معتبر نیست.");
 
         Id = Guid.NewGuid();
-        StudentId = studentId;
+
+        StudentSchoolRecordId = studentSchoolRecordId;
+        AcademicYearId = academicYearId;
         ClassSectionId = classSectionId;
+
         EnrolledAtUtc = DateTime.UtcNow;
         Status = EnrollmentStatus.Active;
     }
+
+    public void ChangeClassSection(Guid newClassSectionId)
+{
+    EnsureActive();
+
+    if (newClassSectionId == Guid.Empty)
+        throw new ArgumentException("صنف جدید معتبر نیست.");
+
+    if (ClassSectionId == newClassSectionId)
+        throw new InvalidOperationException(
+            "شاگرد هم‌اکنون در همین بخش صنفی ثبت‌نام است.");
+
+    ClassSectionId = newClassSectionId;
+}
 
     public void Complete()
     {

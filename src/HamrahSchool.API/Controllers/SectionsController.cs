@@ -1,20 +1,45 @@
 using HamrahSchool.API.Contracts.ClassSections;
 using HamrahSchool.Core.Entities;
 using HamrahSchool.Infrastructure.Data;
+using HamrahSchool.API.Services;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace HamrahSchool.API.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/schools/{schoolId:guid}/academic-years/{academicYearId:guid}/sections")]
 public class SectionsController : ControllerBase
 {
     private readonly SchoolDbContext _dbContext;
+    private readonly SchoolAccessService _accessService;
 
-    public SectionsController(SchoolDbContext dbContext)
+    public SectionsController(
+        SchoolDbContext dbContext,
+        SchoolAccessService accessService)
     {
         _dbContext = dbContext;
+        _accessService = accessService;
+    }
+
+    private async Task<bool> HasSectionAccessAsync(
+        Guid schoolId,
+        bool manage,
+        CancellationToken cancellationToken)
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (!Guid.TryParse(userIdValue, out var userId))
+            return false;
+
+        return manage
+            ? await _accessService.CanManageSectionsAsync(
+                schoolId, userId, cancellationToken)
+            : await _accessService.CanViewSectionsAsync(
+                schoolId, userId, cancellationToken);
     }
 
     // دریافت فهرست بخش‌های یک سال تعلیمی
@@ -24,6 +49,10 @@ public class SectionsController : ControllerBase
         Guid academicYearId,
         CancellationToken cancellationToken)
     {
+        if (!await HasSectionAccessAsync(
+                schoolId, false, cancellationToken))
+            return Forbid();
+
         var academicYearExists = await _dbContext.AcademicYears
             .AnyAsync(
                 a => a.Id == academicYearId
@@ -77,6 +106,10 @@ public class SectionsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!await HasSectionAccessAsync(
+                schoolId, false, cancellationToken))
+            return Forbid();
+
         var section = await (
             from c in _dbContext.ClassSections.AsNoTracking()
 
@@ -122,6 +155,10 @@ public class SectionsController : ControllerBase
         CreateClassSectionRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasSectionAccessAsync(
+                schoolId, true, cancellationToken))
+            return Forbid();
+
         if (string.IsNullOrWhiteSpace(request.Name))
         {
             return BadRequest(new
@@ -240,6 +277,79 @@ public class SectionsController : ControllerBase
         );
     }
 
+    // ویرایش نام بخش صنفی
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Update(
+        Guid schoolId,
+        Guid academicYearId,
+        Guid id,
+        UpdateClassSectionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!await HasSectionAccessAsync(
+                schoolId, true, cancellationToken))
+            return Forbid();
+
+        if (string.IsNullOrWhiteSpace(request.Name))
+        {
+            return BadRequest(new
+            {
+                message = "نام بخش الزامی است."
+            });
+        }
+
+        var sectionName = request.Name.Trim();
+
+        if (sectionName.Length > 50)
+        {
+            return BadRequest(new
+            {
+                message = "نام بخش نمی‌تواند بیشتر از ۵۰ حرف باشد."
+            });
+        }
+
+        var section = await FindSectionAsync(
+            schoolId,
+            academicYearId,
+            id,
+            cancellationToken
+        );
+
+        if (section is null)
+        {
+            return NotFound(new
+            {
+                message = "بخش صنفی موردنظر پیدا نشد."
+            });
+        }
+
+        var duplicateExists = await _dbContext.ClassSections
+            .AnyAsync(
+                c => c.Id != id
+                     && c.AcademicYearId == academicYearId
+                     && c.GradeId == section.GradeId
+                     && c.Name == sectionName,
+                cancellationToken
+            );
+
+        if (duplicateExists)
+        {
+            return Conflict(new
+            {
+                message = "این نام قبلاً برای بخش دیگری از همین صنف در این سال تعلیمی ثبت شده است."
+            });
+        }
+
+        section.Rename(sectionName);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        return Ok(new
+        {
+            message = "نام بخش صنفی با موفقیت ویرایش شد."
+        });
+    }
+
     // فعال‌سازی بخش
     [HttpPut("{id:guid}/activate")]
     public async Task<IActionResult> Activate(
@@ -248,6 +358,10 @@ public class SectionsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!await HasSectionAccessAsync(
+                schoolId, true, cancellationToken))
+            return Forbid();
+
         var section = await FindSectionAsync(
             schoolId,
             academicYearId,
@@ -281,6 +395,10 @@ public class SectionsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!await HasSectionAccessAsync(
+                schoolId, true, cancellationToken))
+            return Forbid();
+
         var section = await FindSectionAsync(
             schoolId,
             academicYearId,

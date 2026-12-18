@@ -35,9 +35,8 @@ public sealed record StudentRecordResponse(
     string? GuardianName,
     string? GuardianPhone,
 
-    // اسناد
+    // اسناد هویتی
     string? StudentTazkiraNumber,
-    string? FoundationNumber,
 
     // اطلاعات تکمیلی
     string? HealthStatus,
@@ -46,15 +45,46 @@ public sealed record StudentRecordResponse(
     DateTime CreatedAtUtc,
     bool IsActive,
 
-    // تاریخچه ثبت‌نام‌ها
+    // پرونده‌های اداری شاگرد در مکاتب
+    IReadOnlyList<StudentSchoolRecordHistoryResponse> SchoolRecords
+);
+
+public sealed record StudentSchoolRecordHistoryResponse(
+    Guid StudentSchoolRecordId,
+
+    Guid SchoolId,
+    string SchoolName,
+
+    string StudentNumber,
+    string? FoundationNumber,
+
+    DateOnly AdmissionDate,
+    StudentSchoolRecordStatus Status,
+
+    DateTime CreatedAtUtc,
+    DateTime? UpdatedAtUtc,
+
+    // تاریخچه تغییر وضعیت همین پرونده
+    IReadOnlyList<StudentSchoolRecordStatusHistoryResponse> StatusHistory,
+
+    // تاریخچه ثبت‌نام‌های تعلیمی همین پرونده
     IReadOnlyList<StudentEnrollmentHistoryResponse> Enrollments
+);
+
+public sealed record StudentSchoolRecordStatusHistoryResponse(
+    Guid HistoryId,
+
+    StudentSchoolRecordStatus? PreviousStatus,
+    StudentSchoolRecordStatus NewStatus,
+
+    DateTime ChangedAtUtc,
+    string Reason,
+
+    Guid? ChangedByUserId
 );
 
 public sealed record StudentEnrollmentHistoryResponse(
     Guid EnrollmentId,
-
-    Guid SchoolId,
-    string SchoolName,
 
     Guid AcademicYearId,
     string AcademicYearName,
@@ -69,5 +99,21 @@ public sealed record StudentEnrollmentHistoryResponse(
     DateTime EnrolledAtUtc,
     DateTime? EndedAtUtc,
 
-    EnrollmentStatus Status
+    EnrollmentStatus Status,
+
+    // تاریخچه تغییرات صنف در همین ثبت‌نام
+    IReadOnlyList<StudentEnrollmentClassChangeHistoryResponse> ClassChanges
+);
+
+public sealed record StudentEnrollmentClassChangeHistoryResponse(
+    Guid ChangeId,
+
+    Guid PreviousClassSectionId,
+    string PreviousSectionName,
+
+    Guid NewClassSectionId,
+    string NewSectionName,
+
+    DateTime ChangedAtUtc,
+    string Reason
 );

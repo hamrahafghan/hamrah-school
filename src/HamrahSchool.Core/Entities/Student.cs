@@ -35,9 +35,8 @@ public class Student
     public string? GuardianName { get; private set; }
     public string? GuardianPhone { get; private set; }
 
-    // اسناد و اطلاعات اداری
+    // اسناد هویتی
     public string? StudentTazkiraNumber { get; private set; }
-    public string? FoundationNumber { get; private set; }
 
     // آدرس
     public string? CurrentAddress { get; private set; }
@@ -81,7 +80,6 @@ public class Student
         string? fatherTongue,
         string? studentTazkiraNumber,
         string? fatherTazkiraNumber,
-        string? foundationNumber,
         string? fatherEducationLevel,
         string? healthStatus,
         string? photoPath)
@@ -92,7 +90,6 @@ public class Student
         FatherTongue = Normalize(fatherTongue);
         StudentTazkiraNumber = Normalize(studentTazkiraNumber);
         FatherTazkiraNumber = Normalize(fatherTazkiraNumber);
-        FoundationNumber = Normalize(foundationNumber);
         FatherEducationLevel = Normalize(fatherEducationLevel);
         HealthStatus = Normalize(healthStatus);
         PhotoPath = Normalize(photoPath);

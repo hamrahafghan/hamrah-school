@@ -1,8 +1,8 @@
 namespace HamrahSchool.API.Contracts.Students;
 
 public sealed record CreateStudentRequest(
-    string Name,
-    string FatherName,
+    string? Name,
+    string? FatherName,
     Guid ClassSectionId,
 
     string? GrandfatherName,
@@ -35,5 +35,8 @@ public sealed record CreateStudentRequest(
     string? PermanentAddress,
 
     string? HealthStatus,
-    string? PhotoPath
+    string? PhotoPath,
+
+    DateOnly? AdmissionDate = null,
+    Guid? StudentId = null
 );

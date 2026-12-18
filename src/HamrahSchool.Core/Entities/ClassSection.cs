@@ -30,6 +30,17 @@ public class ClassSection
         IsActive = true;
     }
 
+    public void Rename(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("نام بخش الزامی است.");
+
+        if (name.Trim().Length > 50)
+            throw new ArgumentException("نام بخش بیش از حد طولانی است.");
+
+        Name = name.Trim();
+    }
+
     public void Deactivate() => IsActive = false;
     public void Activate() => IsActive = true;
 }

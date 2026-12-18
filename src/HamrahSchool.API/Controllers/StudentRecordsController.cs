@@ -16,19 +16,18 @@ public class StudentRecordsController : ControllerBase
         _dbContext = dbContext;
     }
 
-    // دریافت کارت سوانح و تمام تاریخچه تحصیلی شاگرد
+    // دریافت مشخصات هویتی و تمام پرونده‌ها و سوابق تعلیمی شاگرد
     [HttpGet("{studentId:guid}/record")]
     public async Task<ActionResult<StudentRecordResponse>> GetRecord(
         Guid studentId,
         CancellationToken cancellationToken)
     {
-        // دریافت مشخصات شاگرد
+        // دریافت هویت اصلی شاگرد
         var student = await _dbContext.Students
             .AsNoTracking()
             .FirstOrDefaultAsync(
-                s => s.Id == studentId,
-                cancellationToken
-            );
+                item => item.Id == studentId,
+                cancellationToken);
 
         if (student is null)
         {
@@ -38,50 +37,181 @@ public class StudentRecordsController : ControllerBase
             });
         }
 
-        // دریافت تمام ثبت‌نام‌های شاگرد در مکاتب مختلف
-        var enrollments = await (
+        // دریافت تمام پرونده‌های اداری شاگرد در مکاتب
+        var schoolRecords = await (
+            from schoolRecord in _dbContext.StudentSchoolRecords.AsNoTracking()
+
+            join school in _dbContext.Schools.AsNoTracking()
+                on schoolRecord.SchoolId equals school.Id
+
+            where schoolRecord.StudentId == studentId
+
+            orderby schoolRecord.AdmissionDate
+
+            select new
+            {
+                Record = schoolRecord,
+                SchoolName = school.Name
+            }
+        ).ToListAsync(cancellationToken);
+
+        var schoolRecordIds = schoolRecords
+            .Select(item => item.Record.Id)
+            .ToList();
+
+        // دریافت تاریخچه تغییر وضعیت تمام پرونده‌های شاگرد
+        var statusHistoryRows = await _dbContext
+            .StudentSchoolRecordStatusHistories
+            .AsNoTracking()
+            .Where(history =>
+                schoolRecordIds.Contains(history.StudentSchoolRecordId))
+            .OrderBy(history => history.ChangedAtUtc)
+            .Select(history => new
+            {
+                history.StudentSchoolRecordId,
+
+                History = new StudentSchoolRecordStatusHistoryResponse(
+                    history.Id,
+                    history.PreviousStatus,
+                    history.NewStatus,
+                    history.ChangedAtUtc,
+                    history.Reason,
+                    history.ChangedByUserId
+                )
+            })
+            .ToListAsync(cancellationToken);
+
+        // دریافت تاریخچه ثبت‌نام‌های تمام پرونده‌ها
+        var enrollmentRows = await (
             from enrollment in _dbContext.StudentEnrollments.AsNoTracking()
+
+            join academicYear in _dbContext.AcademicYears.AsNoTracking()
+                on enrollment.AcademicYearId equals academicYear.Id
 
             join section in _dbContext.ClassSections.AsNoTracking()
                 on enrollment.ClassSectionId equals section.Id
 
-            join academicYear in _dbContext.AcademicYears.AsNoTracking()
-                on section.AcademicYearId equals academicYear.Id
-
-            join school in _dbContext.Schools.AsNoTracking()
-                on academicYear.SchoolId equals school.Id
-
             join grade in _dbContext.Grades.AsNoTracking()
                 on section.GradeId equals grade.Id
 
-            where enrollment.StudentId == studentId
+            where schoolRecordIds.Contains(
+                enrollment.StudentSchoolRecordId)
 
             orderby enrollment.EnrolledAtUtc
 
-            select new StudentEnrollmentHistoryResponse(
-                enrollment.Id,
+            select new
+            {
+                enrollment.StudentSchoolRecordId,
 
-                school.Id,
-                school.Name,
+                History = new StudentEnrollmentHistoryResponse(
+                    enrollment.Id,
 
-                academicYear.Id,
-                academicYear.Name,
+                    academicYear.Id,
+                    academicYear.Name,
 
-                grade.Id,
-                grade.GradeNumber,
-                grade.Name,
+                    grade.Id,
+                    grade.GradeNumber,
+                    grade.Name,
 
-                section.Id,
-                section.Name,
+                    section.Id,
+                    section.Name,
 
-                enrollment.EnrolledAtUtc,
-                enrollment.EndedAtUtc,
+                    enrollment.EnrolledAtUtc,
+                    enrollment.EndedAtUtc,
 
-                enrollment.Status
-            )
+                    enrollment.Status,
+
+                    Array.Empty<StudentEnrollmentClassChangeHistoryResponse>()
+                )
+            }
         ).ToListAsync(cancellationToken);
 
-        // ساخت پاسخ نهایی کارت سوانح
+        // دریافت تاریخچه تغییر صنف برای تمام ثبت‌نام‌های شاگرد
+        var enrollmentIds = enrollmentRows
+            .Select(row => row.History.EnrollmentId)
+            .ToList();
+
+        var classChangeRows = await (
+            from change in _dbContext.StudentEnrollmentClassChanges.AsNoTracking()
+
+            join previousSection in _dbContext.ClassSections.AsNoTracking()
+                on change.PreviousClassSectionId equals previousSection.Id
+
+            join newSection in _dbContext.ClassSections.AsNoTracking()
+                on change.NewClassSectionId equals newSection.Id
+
+            where enrollmentIds.Contains(change.StudentEnrollmentId)
+
+            orderby change.ChangedAtUtc
+
+            select new
+            {
+                change.StudentEnrollmentId,
+
+                History = new StudentEnrollmentClassChangeHistoryResponse(
+                    change.Id,
+
+                    previousSection.Id,
+                    previousSection.Name,
+
+                    newSection.Id,
+                    newSection.Name,
+
+                    change.ChangedAtUtc,
+                    change.Reason
+                )
+            }
+        ).ToListAsync(cancellationToken);
+
+        // ساخت تاریخچه جداگانه برای هر پرونده مکتبی
+        var recordResponses = schoolRecords
+            .Select(item =>
+            {
+                var record = item.Record;
+
+                // تاریخچه وضعیت همین پرونده
+                var statusHistory = statusHistoryRows
+                    .Where(row =>
+                        row.StudentSchoolRecordId == record.Id)
+                    .Select(row => row.History)
+                    .ToList();
+
+                // تاریخچه ثبت‌نام‌های همین پرونده
+                var enrollments = enrollmentRows
+                    .Where(row =>
+                        row.StudentSchoolRecordId == record.Id)
+                    .Select(row => row.History with
+                    {
+                        ClassChanges = classChangeRows
+                            .Where(change =>
+                                change.StudentEnrollmentId == row.History.EnrollmentId)
+                            .Select(change => change.History)
+                            .ToList()
+                    })
+                    .ToList();
+
+                return new StudentSchoolRecordHistoryResponse(
+                    record.Id,
+
+                    record.SchoolId,
+                    item.SchoolName,
+
+                    record.StudentNumber,
+                    record.FoundationNumber,
+
+                    record.AdmissionDate,
+                    record.Status,
+
+                    record.CreatedAtUtc,
+                    record.UpdatedAtUtc,
+
+                    statusHistory,
+                    enrollments
+                );
+            })
+            .ToList();
+
+        // ساخت پاسخ نهایی
         var response = new StudentRecordResponse(
             student.Id,
 
@@ -112,7 +242,6 @@ public class StudentRecordsController : ControllerBase
             student.GuardianPhone,
 
             student.StudentTazkiraNumber,
-            student.FoundationNumber,
 
             student.HealthStatus,
             student.PhotoPath,
@@ -120,7 +249,7 @@ public class StudentRecordsController : ControllerBase
             student.CreatedAtUtc,
             student.IsActive,
 
-            enrollments
+            recordResponses
         );
 
         return Ok(response);
