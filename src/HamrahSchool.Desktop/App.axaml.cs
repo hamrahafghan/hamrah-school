@@ -1,3 +1,5 @@
+using System;
+using System.Net.Http;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -8,6 +10,17 @@ namespace HamrahSchool.Desktop;
 
 public partial class App : Application
 {
+    private readonly HttpClient? _httpClient;
+
+    public App()
+    {
+    }
+
+    public App(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
+
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
@@ -17,9 +30,12 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            if (_httpClient is null)
+                throw new InvalidOperationException("Desktop HttpClient was not provided.");
+
             desktop.MainWindow = new MainWindow
             {
-                DataContext = new MainViewModel(),
+                DataContext = new MainViewModel(_httpClient),
             };
         }
 

@@ -245,6 +245,31 @@ private static async Task<TestData> SeedAsync(
 
     await db.SaveChangesAsync();
 
+    var principalRole = await db.Roles.SingleAsync(
+        r => r.Name == RoleNames.SchoolPrincipal);
+
+    var membership = new SchoolUserMembership
+    {
+        Id = Guid.NewGuid(),
+        UserId = testUserId,
+        SchoolId = school.Id,
+        IsActive = true,
+        CreatedAt = DateTime.UtcNow
+    };
+
+    db.SchoolUserMemberships.Add(membership);
+
+    db.MembershipRoles.Add(new MembershipRole
+    {
+        Id = Guid.NewGuid(),
+        MembershipId = membership.Id,
+        RoleId = principalRole.Id,
+        AssignedAtUtc = DateTime.UtcNow,
+        IsActive = true
+    });
+
+    await db.SaveChangesAsync();
+
     return new TestData(
         school.Id,
         teacher.Id,

@@ -305,14 +305,14 @@ public sealed class SchoolMembershipApiIntegrationTests : IAsyncLifetime
         Assert.Equal(2, history.Count);
 
         // رویداد ایجاد عضویت
-        Assert.True(history.Any(x =>
+        Assert.Contains(history, x =>
             x.PreviousIsActive == null &&
-            x.NewIsActive == true));
+            x.NewIsActive == true);
 
         // رویداد غیرفعال‌سازی
-        Assert.True(history.Any(x =>
+        Assert.Contains(history, x =>
             x.PreviousIsActive == true &&
-            x.NewIsActive == false));
+            x.NewIsActive == false);
     }
 
 

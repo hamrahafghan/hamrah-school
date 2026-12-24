@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using HamrahSchool.API.Contracts.AcademicYears;
+using HamrahSchool.API.Services;
 using HamrahSchool.Core.Entities;
 using HamrahSchool.Core.Enums;
 using HamrahSchool.Infrastructure.Data;
@@ -12,10 +14,17 @@ namespace HamrahSchool.API.Controllers;
 public class AcademicYearsController : ControllerBase
 {
     private readonly SchoolDbContext _dbContext;
+    private readonly CurriculumManagementService _curriculumService;
+    private readonly SchoolAccessService _schoolAccessService;
 
-    public AcademicYearsController(SchoolDbContext dbContext)
+    public AcademicYearsController(
+        SchoolDbContext dbContext,
+        CurriculumManagementService curriculumService,
+        SchoolAccessService schoolAccessService)
     {
         _dbContext = dbContext;
+        _curriculumService = curriculumService;
+        _schoolAccessService = schoolAccessService;
     }
 
     // دریافت فهرست سال‌های تعلیمی یک مکتب
@@ -24,6 +33,9 @@ public class AcademicYearsController : ControllerBase
         Guid schoolId,
         CancellationToken cancellationToken)
     {
+        if (!await HasAccessAsync(schoolId, manage: false, cancellationToken))
+            return Forbid();
+
         var schoolExists = await _dbContext.Schools
             .AnyAsync(s => s.Id == schoolId, cancellationToken);
 
@@ -60,6 +72,9 @@ public class AcademicYearsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!await HasAccessAsync(schoolId, manage: false, cancellationToken))
+            return Forbid();
+
         var academicYear = await _dbContext.AcademicYears
             .AsNoTracking()
             .Where(a => a.Id == id && a.SchoolId == schoolId)
@@ -93,6 +108,9 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
         Guid id,
         CancellationToken cancellationToken)
 {
+    if (!await HasAccessAsync(schoolId, manage: false, cancellationToken))
+        return Forbid();
+
     var academicYearExists = await _dbContext.AcademicYears
         .AnyAsync(
             a => a.Id == id && a.SchoolId == schoolId,
@@ -130,6 +148,9 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
         CreateAcademicYearRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasAccessAsync(schoolId, manage: true, cancellationToken))
+            return Forbid();
+
         var schoolExists = await _dbContext.Schools
             .AnyAsync(s => s.Id == schoolId, cancellationToken);
 
@@ -209,9 +230,34 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
             request.StartDate,
             request.EndDate);
 
-        _dbContext.AcademicYears.Add(academicYear);
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(cancellationToken);
 
-        await _dbContext.SaveChangesAsync(cancellationToken);
+        try
+        {
+            _dbContext.AcademicYears.Add(academicYear);
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            // ایجاد خودکار پیش‌نویس مستقل نصاب برای سال تعلیمی جدید
+            await _curriculumService.CreateDraftForAcademicYearAsync(
+                name,
+                cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (InvalidOperationException exception)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return Conflict(new { message = exception.Message });
+        }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return Conflict(new
+            {
+                message = "ثبت سال تعلیمی یا ایجاد پیش‌نویس نصاب انجام نشد."
+            });
+        }
 
         var response = new AcademicYearResponse(
             academicYear.Id,
@@ -240,6 +286,9 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
         UpdateAcademicYearDatesRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasAccessAsync(schoolId, manage: true, cancellationToken))
+            return Forbid();
+
         var academicYear = await FindAcademicYearAsync(
             schoolId,
             id,
@@ -315,6 +364,9 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!await HasAccessAsync(schoolId, manage: true, cancellationToken))
+            return Forbid();
+
         var academicYear = await FindAcademicYearAsync(
             schoolId,
             id,
@@ -416,6 +468,9 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
         ChangeAcademicYearStatusRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasAccessAsync(schoolId, manage: true, cancellationToken))
+            return Forbid();
+
         return await ChangeStatusAsync(
             schoolId,
             id,
@@ -433,6 +488,9 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
         ChangeAcademicYearStatusRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasAccessAsync(schoolId, manage: true, cancellationToken))
+            return Forbid();
+
         return await ChangeStatusAsync(
             schoolId,
             id,
@@ -449,6 +507,9 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
         ChangeAcademicYearStatusRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasAccessAsync(schoolId, manage: true, cancellationToken))
+            return Forbid();
+
         return await ChangeStatusAsync(
             schoolId,
             id,
@@ -589,6 +650,25 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
                 message = "تغییر وضعیت سال تعلیمی انجام نشد. لطفاً وضعیت فعلی سال‌ها را بررسی کنید."
             });
         }
+    }
+
+    private async Task<bool> HasAccessAsync(
+        Guid schoolId,
+        bool manage,
+        CancellationToken cancellationToken)
+    {
+        var userIdValue =
+            User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+
+        if (!Guid.TryParse(userIdValue, out var userId))
+            return false;
+
+        return manage
+            ? await _schoolAccessService.CanManageAcademicYearsAsync(
+                schoolId, userId, cancellationToken)
+            : await _schoolAccessService.CanViewAcademicYearsAsync(
+                schoolId, userId, cancellationToken);
     }
     // جستجوی سال تعلیمی متعلق به مکتب مشخص
 private async Task<AcademicYear?> FindAcademicYearAsync(

@@ -12,5 +12,7 @@ public record UpdateTeacherRequest(
     string? NationalId,
     string? PhoneNumber,
     string? PermanentAddress,
-    string? CurrentAddress
+    string? CurrentAddress,
+    int WeeklyTeachingHours = 30,
+    bool HasPrimaryClassroomQualification = false
 );

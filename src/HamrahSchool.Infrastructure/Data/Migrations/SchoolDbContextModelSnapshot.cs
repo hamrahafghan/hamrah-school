@@ -223,6 +223,11 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsApproved")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -230,7 +235,9 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("EffectiveFromAcademicYear");
+                    b.HasIndex("EffectiveFromAcademicYear")
+                        .IsUnique()
+                        .HasFilter("\"IsApproved\" = 1");
 
                     b.ToTable("CurriculumPlans", (string)null);
                 });
@@ -268,6 +275,11 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
 
                     b.Property<int>("GradeNumber")
                         .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
 
                     b.Property<Guid>("SubjectId")
                         .HasColumnType("TEXT");
@@ -328,6 +340,40 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .HasFilter("\"IsActive\" = 1");
 
                     b.ToTable("MembershipRoles", (string)null);
+                });
+
+            modelBuilder.Entity("HamrahSchool.Core.Entities.PrimaryClassroomAssignmentGroup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ClassSectionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherId");
+
+                    b.HasIndex("AcademicYearId", "ClassSectionId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = 1");
+
+                    b.HasIndex("ClassSectionId", "AcademicYearId");
+
+                    b.ToTable("PrimaryClassroomAssignmentGroups", (string)null);
                 });
 
             modelBuilder.Entity("HamrahSchool.Core.Entities.School", b =>
@@ -453,6 +499,10 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("BrotherName")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
 
@@ -508,6 +558,14 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("MaternalCousinName")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("MaternalUncleName")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("MotherName")
                         .HasMaxLength(150)
                         .HasColumnType("TEXT");
@@ -523,6 +581,14 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
 
                     b.Property<string>("Nationality")
                         .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PaternalCousinName")
+                        .HasMaxLength(150)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PaternalUncleName")
+                        .HasMaxLength(150)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("PermanentAddress")
@@ -891,6 +957,57 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                     b.ToTable("SubjectMarkSheetEntries", (string)null);
                 });
 
+            modelBuilder.Entity("HamrahSchool.Core.Entities.SubjectMarkSheetRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ApprovedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ApprovedRevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LockedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReturnReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("SubjectMarkSheetId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("SubmittedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SubmittedByUserId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubjectMarkSheetId", "RevisionNumber")
+                        .IsUnique();
+
+                    b.ToTable("SubjectMarkSheetRevisions", (string)null);
+                });
+
             modelBuilder.Entity("HamrahSchool.Core.Entities.Teacher", b =>
                 {
                     b.Property<Guid>("Id")
@@ -924,6 +1041,11 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("HasPrimaryClassroomQualification")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsActive")
                         .HasColumnType("INTEGER");
 
@@ -956,6 +1078,11 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("WeeklyTeachingHours")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(30);
+
                     b.HasKey("Id");
 
                     b.HasIndex("SchoolId");
@@ -968,6 +1095,50 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Teachers", (string)null);
+                });
+
+            modelBuilder.Entity("HamrahSchool.Core.Entities.TeacherAssignment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ClassSectionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("GradeSubjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("PrimaryClassroomAssignmentGroupId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassSectionId");
+
+                    b.HasIndex("GradeSubjectId");
+
+                    b.HasIndex("TeacherId", "AcademicYearId");
+
+                    b.HasIndex("AcademicYearId", "ClassSectionId", "GradeSubjectId")
+                        .IsUnique()
+                        .HasFilter("\"IsActive\" = 1");
+
+                    b.HasIndex("PrimaryClassroomAssignmentGroupId", "AcademicYearId", "ClassSectionId", "TeacherId");
+
+                    b.ToTable("TeacherAssignments", (string)null);
                 });
 
             modelBuilder.Entity("HamrahSchool.Core.Entities.TeacherEducation", b =>
@@ -1005,6 +1176,34 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                     b.HasIndex("TeacherId");
 
                     b.ToTable("TeacherEducations", (string)null);
+                });
+
+            modelBuilder.Entity("HamrahSchool.Core.Entities.TeacherSubjectSpecialty", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("SubjectId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TeacherId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("TeacherId", "SubjectId")
+                        .IsUnique();
+
+                    b.ToTable("TeacherSubjectSpecialties", (string)null);
                 });
 
             modelBuilder.Entity("HamrahSchool.Infrastructure.Identity.ApplicationRole", b =>
@@ -1282,6 +1481,22 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("HamrahSchool.Core.Entities.PrimaryClassroomAssignmentGroup", b =>
+                {
+                    b.HasOne("HamrahSchool.Core.Entities.Teacher", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HamrahSchool.Core.Entities.ClassSection", null)
+                        .WithMany()
+                        .HasForeignKey("ClassSectionId", "AcademicYearId")
+                        .HasPrincipalKey("Id", "AcademicYearId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HamrahSchool.Core.Entities.SchoolUserMembership", b =>
                 {
                     b.HasOne("HamrahSchool.Core.Entities.School", null)
@@ -1441,6 +1656,15 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("HamrahSchool.Core.Entities.SubjectMarkSheetRevision", b =>
+                {
+                    b.HasOne("HamrahSchool.Core.Entities.SubjectMarkSheet", null)
+                        .WithMany()
+                        .HasForeignKey("SubjectMarkSheetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HamrahSchool.Core.Entities.Teacher", b =>
                 {
                     b.HasOne("HamrahSchool.Core.Entities.School", null)
@@ -1450,8 +1674,56 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("HamrahSchool.Core.Entities.TeacherAssignment", b =>
+                {
+                    b.HasOne("HamrahSchool.Core.Entities.AcademicYear", null)
+                        .WithMany()
+                        .HasForeignKey("AcademicYearId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HamrahSchool.Core.Entities.ClassSection", null)
+                        .WithMany()
+                        .HasForeignKey("ClassSectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HamrahSchool.Core.Entities.GradeSubject", null)
+                        .WithMany()
+                        .HasForeignKey("GradeSubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HamrahSchool.Core.Entities.Teacher", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HamrahSchool.Core.Entities.PrimaryClassroomAssignmentGroup", null)
+                        .WithMany()
+                        .HasForeignKey("PrimaryClassroomAssignmentGroupId", "AcademicYearId", "ClassSectionId", "TeacherId")
+                        .HasPrincipalKey("Id", "AcademicYearId", "ClassSectionId", "TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("HamrahSchool.Core.Entities.TeacherEducation", b =>
                 {
+                    b.HasOne("HamrahSchool.Core.Entities.Teacher", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HamrahSchool.Core.Entities.TeacherSubjectSpecialty", b =>
+                {
+                    b.HasOne("HamrahSchool.Core.Entities.Subject", null)
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("HamrahSchool.Core.Entities.Teacher", null)
                         .WithMany()
                         .HasForeignKey("TeacherId")

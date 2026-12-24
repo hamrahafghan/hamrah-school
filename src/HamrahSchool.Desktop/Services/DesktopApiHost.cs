@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 
 using HamrahSchool.API;
+using HamrahSchool.Infrastructure.Data;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -41,27 +42,7 @@ public sealed class DesktopApiHost : IAsyncDisposable
     public static async Task<DesktopApiHost> StartAsync(
         CancellationToken cancellationToken = default)
     {
-        var localApplicationData =
-            Environment.GetFolderPath(
-                Environment.SpecialFolder.LocalApplicationData);
-
-        if (string.IsNullOrWhiteSpace(localApplicationData))
-        {
-            throw new InvalidOperationException(
-                "مسیر اطلاعات محلی کاربر در سیستم پیدا نشد.");
-        }
-
-        var dataDirectory = Path.Combine(
-            localApplicationData,
-            "Hamrah Afghan Technology",
-            "HAMRAH SCHOOL",
-            "Data");
-
-        Directory.CreateDirectory(dataDirectory);
-
-        var databasePath = Path.Combine(
-            dataDirectory,
-            "hamrah-school.db");
+        var databasePath = DesktopDatabasePath.GetDatabasePath();
 
         var application = await ApiApplication.BuildAsync(
             Array.Empty<string>(),
@@ -74,7 +55,8 @@ public sealed class DesktopApiHost : IAsyncDisposable
                     new Dictionary<string, string?>
                     {
                         ["ConnectionStrings:SchoolDatabase"] =
-                            $"Data Source={databasePath}"
+                            $"Data Source={databasePath}",
+                        ["Authentication:UseSecureCookies"] = "false"
                     });
 
                 builder.WebHost.ConfigureKestrel(
@@ -110,7 +92,13 @@ public sealed class DesktopApiHost : IAsyncDisposable
                     "آدرس محلی API دریافت نشد.");
             }
 
-            var httpClient = new HttpClient
+            var handler = new HttpClientHandler
+            {
+                CookieContainer = new CookieContainer(),
+                UseCookies = true
+            };
+
+            var httpClient = new HttpClient(handler)
             {
                 BaseAddress = new Uri(address),
                 Timeout = TimeSpan.FromSeconds(30)

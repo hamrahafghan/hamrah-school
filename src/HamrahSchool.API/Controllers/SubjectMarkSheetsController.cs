@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using HamrahSchool.API.Services;
 using HamrahSchool.Core.Entities;
 using HamrahSchool.Core.Enums;
@@ -10,10 +11,14 @@ namespace HamrahSchool.API.Controllers;
 public class SubjectMarkSheetsController : ControllerBase
 {
     private readonly SubjectMarkSheetService _service;
+    private readonly SubjectMarkSheetAccessService _access;
 
-    public SubjectMarkSheetsController(SubjectMarkSheetService service)
+    public SubjectMarkSheetsController(
+        SubjectMarkSheetService service,
+        SubjectMarkSheetAccessService access)
     {
         _service = service;
+        _access = access;
     }
 
     [HttpPost]
@@ -23,6 +28,20 @@ public class SubjectMarkSheetsController : ControllerBase
         [FromBody] CreateSubjectMarkSheetRequest request,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
+        if (!await _access.CanCreateAsync(
+                userId,
+                academicYearId,
+                classSectionId,
+                request.GradeSubjectId,
+                request.TeacherId,
+                cancellationToken))
+        {
+            return Forbid();
+        }
+
         try
         {
             var markSheet = await _service.CreateAsync(
@@ -68,6 +87,9 @@ public class SubjectMarkSheetsController : ControllerBase
         Guid markSheetId,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
         var markSheet = await _service.GetByIdAsync(
             markSheetId,
             cancellationToken);
@@ -78,6 +100,9 @@ public class SubjectMarkSheetsController : ControllerBase
         {
             return NotFound(new { message = "شقه موردنظر پیدا نشد." });
         }
+
+        if (!await _access.CanViewAsync(userId, markSheet, cancellationToken))
+            return Forbid();
 
         return Ok(ToResponse(markSheet));
     }
@@ -89,6 +114,9 @@ public class SubjectMarkSheetsController : ControllerBase
         Guid markSheetId,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
         var markSheet = await _service.GetByIdAsync(
             markSheetId,
             cancellationToken);
@@ -99,6 +127,9 @@ public class SubjectMarkSheetsController : ControllerBase
         {
             return NotFound(new { message = "شقه موردنظر پیدا نشد." });
         }
+
+        if (!await _access.CanViewAsync(userId, markSheet, cancellationToken))
+            return Forbid();
 
         var entries = await _service.GetEntriesAsync(
             markSheetId,
@@ -124,6 +155,9 @@ public class SubjectMarkSheetsController : ControllerBase
         [FromBody] UpdateSubjectMarkSheetEntryRequest request,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
         var markSheet = await _service.GetByIdAsync(
             markSheetId,
             cancellationToken);
@@ -134,6 +168,9 @@ public class SubjectMarkSheetsController : ControllerBase
         {
             return NotFound(new { message = "شقه موردنظر پیدا نشد." });
         }
+
+        if (!await _access.CanEditAsync(userId, markSheet, cancellationToken))
+            return Forbid();
 
         try
         {
@@ -168,6 +205,19 @@ public class SubjectMarkSheetsController : ControllerBase
         {
             return Conflict(new { message = ex.Message });
         }
+    }
+
+    private bool TryGetCurrentUserId(out Guid userId)
+    {
+        userId = Guid.Empty;
+
+        if (User.Identity?.IsAuthenticated != true)
+            return false;
+
+        var value = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                    ?? User.FindFirstValue("sub");
+
+        return Guid.TryParse(value, out userId);
     }
 
     private static SubjectMarkSheetResponse ToResponse(SubjectMarkSheet markSheet)

@@ -1,0 +1,412 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HamrahSchool.Desktop.ViewModels"
+             x:Class="HamrahSchool.Desktop.Views.StudentRegistrationView"
+             SizeChanged="StudentRegistrationView_OnSizeChanged"
+             x:DataType="vm:StudentRegistrationViewModel"
+             FlowDirection="RightToLeft"
+             FontFamily="avares://HamrahSchool.Desktop/Assets/Fonts#Noto Sans Arabic">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28" Spacing="18">
+
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="5">
+                    <TextBlock Text="ثبت‌نام شاگرد جدید"
+                               FontSize="25"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+                    <TextBlock Text="ثبت مشخصات شاگرد مطابق اطلاعات کارت سوانح"
+                               FontSize="13"
+                               Foreground="#718096"/>
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Content="بازگشت به فهرست"
+                        Command="{Binding BackToStudentsCommand}"
+                        Padding="16,10"
+                        Background="#E8EFF8"
+                        Foreground="#24517D"
+                        CornerRadius="7"/>
+            </Grid>
+
+            <Border Background="#EAF2FA"
+                    CornerRadius="9"
+                    Padding="16">
+                <StackPanel Spacing="7">
+                    <TextBlock Text="اطلاعات ثبت‌نام"
+                               FontSize="15"
+                               FontWeight="Bold"
+                               Foreground="#24517D"/>
+                    <TextBlock Text="{Binding SchoolName, StringFormat='مکتب: {0}'}"
+                               FontSize="12"
+                               Foreground="#344563"/>
+                    <TextBlock Text="{Binding AcademicYearName, StringFormat='سال تعلیمی: {0}'}"
+                               FontSize="12"
+                               Foreground="#344563"/>
+                    <TextBlock Text="شماره شاگردی پس از ثبت، به‌صورت خودکار توسط سیستم تولید می‌شود."
+                               FontSize="11"
+                               Foreground="#52647A"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="#FFF1F0"
+                    BorderBrush="#F2C5C1"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14"
+                    IsVisible="{Binding HasError}">
+                <TextBlock Text="{Binding ErrorMessage}"
+                           Foreground="#A33A32"
+                           FontSize="12"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <Border Background="#EAF8F1"
+                    BorderBrush="#B7E4CC"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14"
+                    IsVisible="{Binding HasSuccess}">
+                <TextBlock Text="{Binding SuccessMessage}"
+                           Foreground="#176B48"
+                           FontSize="12"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="20">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="۱. مشخصات هویتی شاگرد"
+                               FontSize="17"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="نام شاگرد *" FontSize="12"/>
+                            <TextBox Text="{Binding Name}"
+                                     PlaceholderText="نام شاگرد"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="نام پدر *" FontSize="12"/>
+                            <TextBox Text="{Binding FatherName}"
+                                     PlaceholderText="نام پدر"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="نام پدرکلان" FontSize="12"/>
+                            <TextBox Text="{Binding GrandfatherName}"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="نام مادر" FontSize="12"/>
+                            <TextBox Text="{Binding MotherName}"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="جنسیت" FontSize="12"/>
+                            <TextBox Text="{Binding Gender}"
+                                     PlaceholderText="مثلاً: مذکر یا مؤنث"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="ملیت" FontSize="12"/>
+                            <TextBox Text="{Binding Nationality}"
+                                     PlaceholderText="ملیت"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="تاریخ تولد" FontSize="12"/>
+                            <TextBox Text="{Binding BirthDate}"
+                                     PlaceholderText="YYYY-MM-DD"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="سال تولد" FontSize="12"/>
+                            <TextBox Text="{Binding BirthYear}"
+                                     PlaceholderText="سال تولد"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="محل تولد" FontSize="12"/>
+                            <TextBox Text="{Binding BirthPlace}"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="دین" FontSize="12"/>
+                            <TextBox Text="{Binding Religion}"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="20">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="۲. محل سکونت"
+                               FontSize="17"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="ولایت" FontSize="12"/>
+                            <TextBox Text="{Binding Province}" MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="ولسوالی" FontSize="12"/>
+                            <TextBox Text="{Binding District}" MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="قریه / ناحیه" FontSize="12"/>
+                        <TextBox Text="{Binding Village}" MinHeight="40"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="آدرس فعلی" FontSize="12"/>
+                        <TextBox Text="{Binding CurrentAddress}"
+                                 MinHeight="65"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="آدرس اصلی" FontSize="12"/>
+                        <TextBox Text="{Binding PermanentAddress}"
+                                 MinHeight="65"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="20">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="۳. اطلاعات خانواده و اسناد هویتی"
+                               FontSize="17"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="وظیفه پدر" FontSize="12"/>
+                            <TextBox Text="{Binding FatherOccupation}" MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="سطح تحصیلات پدر" FontSize="12"/>
+                            <TextBox Text="{Binding FatherEducationLevel}" MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="زبان مادری" FontSize="12"/>
+                            <TextBox Text="{Binding MotherTongue}" MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="زبان پدری" FontSize="12"/>
+                            <TextBox Text="{Binding FatherTongue}" MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="نمبر تذکره شاگرد" FontSize="12"/>
+                            <TextBox Text="{Binding StudentTazkiraNumber}" MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="نمبر تذکره پدر" FontSize="12"/>
+                            <TextBox Text="{Binding FatherTazkiraNumber}" MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="نام سرپرست" FontSize="12"/>
+                            <TextBox Text="{Binding GuardianName}" MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="شماره تماس سرپرست" FontSize="12"/>
+                            <TextBox Text="{Binding GuardianPhone}" MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="وضعیت صحی / توضیحات صحی" FontSize="12"/>
+                        <TextBox Text="{Binding HealthStatus}"
+                                 MinHeight="60"
+                                 AcceptsReturn="True"
+                                 TextWrapping="Wrap"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="مسیر عکس شاگرد (در صورت موجود بودن)" FontSize="12"/>
+                        <TextBox Text="{Binding PhotoPath}"
+                                 PlaceholderText="مسیر فایل عکس"
+                                 MinHeight="40"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="20">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="۴. اقارب نزدیک"
+                               FontSize="17"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+
+                    <TextBlock Text="نام اقارب نزدیک شاگرد را در صورت موجود بودن وارد کنید. تکمیل این معلومات اختیاری است."
+                               FontSize="12"
+                               Foreground="#718096"
+                               TextWrapping="Wrap"/>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="نام برادر" FontSize="12"/>
+                            <TextBox Text="{Binding BrotherName}"
+                                     PlaceholderText="نام برادر"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="نام کاکا" FontSize="12"/>
+                            <TextBox Text="{Binding PaternalUncleName}"
+                                     PlaceholderText="نام کاکا"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="نام ماما" FontSize="12"/>
+                            <TextBox Text="{Binding MaternalUncleName}"
+                                     PlaceholderText="نام ماما"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="نام پسر کاکا" FontSize="12"/>
+                            <TextBox Text="{Binding PaternalCousinName}"
+                                     PlaceholderText="نام پسر کاکا"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="نام پسر ماما" FontSize="12"/>
+                        <TextBox Text="{Binding MaternalCousinName}"
+                                 PlaceholderText="نام پسر ماما"
+                                 MinHeight="40"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="20">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="۵. اطلاعات اداری و ثبت‌نام تعلیمی"
+                               FontSize="17"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="شماره اساس (اختیاری)" FontSize="12"/>
+                            <TextBox Text="{Binding FoundationNumber}"
+                                     PlaceholderText="شماره اساس وزارت معارف"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="تاریخ شمولیت" FontSize="12"/>
+                            <TextBox Text="{Binding AdmissionDate}"
+                                     PlaceholderText="YYYY-MM-DD"
+                                     MinHeight="40"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="انتخاب صنف و بخش *" FontSize="12"/>
+                        <ComboBox ItemsSource="{Binding Sections}"
+                                  SelectedItem="{Binding SelectedSection}"
+                                  PlaceholderText="صنف و بخش را انتخاب کنید"
+                                  MinHeight="42">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StudentRegistrationSectionOption">
+                                    <TextBlock Text="{Binding DisplayName}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <Border Background="#FFF8E8"
+                            CornerRadius="7"
+                            Padding="12">
+                        <TextBlock Text="شماره شاگردی به‌صورت خودکار توسط سیستم تولید می‌شود و نیازی به واردکردن آن نیست."
+                                   FontSize="11"
+                                   Foreground="#94651B"
+                                   TextWrapping="Wrap"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="18">
+                <StackPanel Spacing="12">
+                    <Border IsVisible="{Binding IsLoading}">
+                        <StackPanel Orientation="Horizontal"
+                                    Spacing="10">
+                            <ProgressBar IsIndeterminate="True"
+                                         Width="100"
+                                         Height="6"/>
+                            <TextBlock Text="در حال دریافت بخش‌های صنفی..."
+                                       FontSize="12"
+                                       Foreground="#52647A"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Button Content="ثبت نهایی شاگرد"
+                            Command="{Binding RegisterCommand}"
+                            IsEnabled="{Binding CanRegister}"
+                            MinHeight="48"
+                            Background="#176B58"
+                            Foreground="White"
+                            FontSize="15"
+                            FontWeight="SemiBold"
+                            CornerRadius="8"/>
+
+                    <Button Content="انصراف و بازگشت"
+                            Command="{Binding BackToStudentsCommand}"
+                            MinHeight="42"
+                            Background="#EDF1F6"
+                            Foreground="#52647A"
+                            CornerRadius="8"/>
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

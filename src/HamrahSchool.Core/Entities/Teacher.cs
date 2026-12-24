@@ -5,35 +5,22 @@ namespace HamrahSchool.Core.Entities;
 public class Teacher
 {
     public Guid Id { get; private set; }
-
     public Guid SchoolId { get; private set; }
-
     public string TeacherNumber { get; private set; } = string.Empty;
-
     public string FirstName { get; private set; } = string.Empty;
-
     public string LastName { get; private set; } = string.Empty;
-
     public string FatherName { get; private set; } = string.Empty;
-
     public string? GrandfatherName { get; private set; }
-
     public TeacherGender Gender { get; private set; }
-
     public DateOnly? DateOfBirth { get; private set; }
-
     public string? NationalId { get; private set; }
-
     public string? PhoneNumber { get; private set; }
-
     public string? PermanentAddress { get; private set; }
-
     public string? CurrentAddress { get; private set; }
-
     public string? PhotoPath { get; private set; }
-
+    public int WeeklyTeachingHours { get; private set; } = 30;
+    public bool HasPrimaryClassroomQualification { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
-
     public bool IsActive { get; private set; }
 
     private Teacher()
@@ -72,6 +59,21 @@ public class Teacher
 
         CreatedAtUtc = DateTime.UtcNow;
         IsActive = true;
+    }
+
+    public void SetPrimaryClassroomQualification(bool isQualified)
+    {
+        HasPrimaryClassroomQualification = isQualified;
+    }
+
+    public void SetWeeklyTeachingHours(int hours)
+    {
+        if (hours is < 24 or > 30)
+            throw new ArgumentOutOfRangeException(
+                nameof(hours),
+                "ساعات تدریس هفتگی استاد باید بین ۲۴ تا ۳۰ ساعت باشد.");
+
+        WeeklyTeachingHours = hours;
     }
 
     public void UpdatePersonalInfo(

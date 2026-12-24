@@ -1,4 +1,5 @@
 using HamrahSchool.API.Middleware;
+using HamrahSchool.API.Authorization;
 using HamrahSchool.API.Services;
 using HamrahSchool.Infrastructure.Data;
 using HamrahSchool.Infrastructure.Identity;
@@ -30,12 +31,17 @@ public static class ApiApplication
             .AddRoles<ApplicationRole>()
             .AddEntityFrameworkStores<SchoolDbContext>();
 
+        var useSecureCookies =
+            builder.Configuration.GetValue<bool?>("Authentication:UseSecureCookies") ?? true;
+
         builder.Services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = "HamrahSchool.Auth";
             options.Cookie.HttpOnly = true;
             options.Cookie.SameSite = SameSiteMode.Strict;
-            options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+            options.Cookie.SecurePolicy = useSecureCookies
+                ? CookieSecurePolicy.Always
+                : CookieSecurePolicy.SameAsRequest;
 
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
@@ -72,15 +78,29 @@ public static class ApiApplication
 
         builder.Services.AddAuthorization(options =>
         {
+            options.AddPolicy("SystemAdminOnly", policy =>
+            {
+                policy.RequireAuthenticatedUser();
+                policy.AddRequirements(new SystemAdminRequirement());
+            });
+
             options.FallbackPolicy = new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .Build();
         });
 
+        builder.Services.AddScoped<
+            IAuthorizationHandler,
+            SystemAdminAuthorizationHandler>();
+
         builder.Services.AddScoped<TeacherService>();
+        builder.Services.AddScoped<TeacherTeachingService>();
         builder.Services.AddScoped<TeacherEducationService>();
         builder.Services.AddScoped<SubjectMarkSheetService>();
+        builder.Services.AddScoped<SubjectMarkSheetAccessService>();
+        builder.Services.AddScoped<CurriculumManagementService>();
         builder.Services.AddScoped<SchoolMembershipService>();
+        builder.Services.AddScoped<UserManagementService>();
         builder.Services.AddScoped<SchoolAccessService>();
         builder.Services.AddScoped<AcademicYearProcessor>();
 

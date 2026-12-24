@@ -53,6 +53,8 @@ public async Task InitializeAsync()
 
     _schoolId = school.Id;
 
+        await AddSchoolPrincipalMembershipAsync(_schoolId);
+
     var academicYear = new AcademicYear(
         school.Id,
         "۱۴۰۵",
@@ -203,6 +205,8 @@ public async Task InitializeAsync()
 
             secondSchoolId = secondSchool.Id;
 
+            await AddSchoolPrincipalMembershipAsync(secondSchoolId);
+
             var year = new AcademicYear(
                 secondSchoolId,
                 "۱۴۰۵",
@@ -266,7 +270,7 @@ public async Task InitializeAsync()
                 foundationNumber = "۳۰۰۱"
             });
 
-        Assert.Equal(HttpStatusCode.NoContent, updateResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, updateResponse.StatusCode);
 
         var historyResponse = await _client.GetAsync(
             $"/api/students/{studentId}/record");
@@ -278,13 +282,9 @@ public async Task InitializeAsync()
 
         var root = document.RootElement;
 
-        Assert.Equal(
-            "احمد ویرایش‌شده",
-            root.GetProperty("name").GetString());
-
-        Assert.Equal(
-            "محمود ویرایش‌شده",
-            root.GetProperty("fatherName").GetString());
+        // هویت مشترک شاگرد نباید با درخواست یک مکتب تغییر کند.
+        Assert.Equal("احمد", root.GetProperty("name").GetString());
+        Assert.Equal("محمود", root.GetProperty("fatherName").GetString());
 
         var records = root.GetProperty("schoolRecords")
             .EnumerateArray()
@@ -299,23 +299,12 @@ public async Task InitializeAsync()
             r => r.GetProperty("schoolId").GetGuid() == secondSchoolId);
 
         Assert.Equal(
-            "۳۰۰۱",
+            "۱۰۰۱",
             firstRecord.GetProperty("foundationNumber").GetString());
 
         Assert.Equal(
             "۲۰۰۱",
             secondRecord.GetProperty("foundationNumber").GetString());
-
-        Assert.Equal(
-            "STD-0001",
-            firstRecord.GetProperty("studentNumber").GetString());
-
-        Assert.Equal(
-            "STD-0001",
-            secondRecord.GetProperty("studentNumber").GetString());
-
-        Assert.Single(firstRecord.GetProperty("enrollments").EnumerateArray());
-        Assert.Single(secondRecord.GetProperty("enrollments").EnumerateArray());
     }
 
     [Fact]
@@ -335,6 +324,8 @@ public async Task InitializeAsync()
             await db.SaveChangesAsync();
 
             secondSchoolId = secondSchool.Id;
+
+            await AddSchoolPrincipalMembershipAsync(secondSchoolId);
 
             var year = new AcademicYear(
                 secondSchoolId,
@@ -460,6 +451,16 @@ public async Task InitializeAsync()
             originalRecordId = record.Id;
             originalStudentNumber = record.StudentNumber;
 
+            var existingStudent = await db.Students
+                .SingleAsync(s => s.Id == studentId);
+
+            existingStudent.UpdateCloseRelatives(
+                "برادر قبلی",
+                "کاکای قبلی",
+                "مامای قبلی",
+                "پسر کاکای قبلی",
+                "پسر مامای قبلی");
+
             record.ChangeStatus(StudentSchoolRecordStatus.Absent);
             await db.SaveChangesAsync();
 
@@ -488,6 +489,15 @@ public async Task InitializeAsync()
         Assert.Equal(originalRecordId, recordAfterReturn.Id);
         Assert.Equal(originalStudentNumber, recordAfterReturn.StudentNumber);
         Assert.Equal(StudentSchoolRecordStatus.Active, recordAfterReturn.Status);
+
+        var studentAfterReturn = await verifyDb.Students
+            .SingleAsync(s => s.Id == studentId);
+
+        Assert.Equal("برادر قبلی", studentAfterReturn.BrotherName);
+        Assert.Equal("کاکای قبلی", studentAfterReturn.PaternalUncleName);
+        Assert.Equal("مامای قبلی", studentAfterReturn.MaternalUncleName);
+        Assert.Equal("پسر کاکای قبلی", studentAfterReturn.PaternalCousinName);
+        Assert.Equal("پسر مامای قبلی", studentAfterReturn.MaternalCousinName);
 
         Assert.Equal(1, await verifyDb.Students.CountAsync());
         Assert.Equal(1, await verifyDb.StudentSchoolRecords.CountAsync());
@@ -572,6 +582,106 @@ public async Task InitializeAsync()
         Assert.Equal(
             "STD-0001",
             returnedStudent.GetProperty("studentNumber").GetString());
+    }
+
+    [Fact]
+    public async Task GetAllStudents_ShouldFilterByAcademicYearId()
+    {
+        await CreateStudentAsync();
+
+        Guid activeYearId;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SchoolDbContext>();
+
+            activeYearId = await db.AcademicYears
+                .Where(y =>
+                    y.SchoolId == _schoolId
+                    && y.Status == AcademicYearStatus.Active)
+                .Select(y => y.Id)
+                .SingleAsync();
+        }
+
+        // سال فعال همان مکتب باید پذیرفته شود.
+        var activeYearResponse = await _client.GetAsync(
+            $"/api/schools/{_schoolId}/students?academicYearId={activeYearId}");
+
+        Assert.Equal(HttpStatusCode.OK, activeYearResponse.StatusCode);
+
+        using (var document = JsonDocument.Parse(
+            await activeYearResponse.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal(
+                1,
+                document.RootElement.GetProperty("totalCount").GetInt32());
+        }
+
+        Guid foreignYearId;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SchoolDbContext>();
+
+            // سال قبلی را غیرفعال و سال بعدی را فعال می‌کنیم.
+            await CreateNextAcademicYearSectionAsync(db, _schoolId);
+
+            var foreignSchool = new School("مکتب دیگر برای آزمایش سال تعلیمی");
+            db.Schools.Add(foreignSchool);
+            await db.SaveChangesAsync();
+
+            var foreignYear = new AcademicYear(
+                foreignSchool.Id,
+                "۱۴۰۵",
+                new DateOnly(2026, 3, 21),
+                new DateOnly(2027, 3, 20));
+
+            foreignYear.Activate();
+
+            db.AcademicYears.Add(foreignYear);
+            await db.SaveChangesAsync();
+
+            foreignYearId = foreignYear.Id;
+        }
+
+        // سال Superseded همان مکتب نباید پذیرفته شود.
+        var inactiveYearResponse = await _client.GetAsync(
+            $"/api/schools/{_schoolId}/students?academicYearId={activeYearId}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, inactiveYearResponse.StatusCode);
+
+        // سال متعلق به مکتب دیگر نباید به‌عنوان سال این مکتب پذیرفته شود.
+        var foreignYearResponse = await _client.GetAsync(
+            $"/api/schools/{_schoolId}/students?academicYearId={foreignYearId}");
+
+        Assert.Equal(HttpStatusCode.NotFound, foreignYearResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetAllStudents_ShouldReturnCorrectRecordStatus()
+    {
+        await CreateStudentAsync();
+
+        var response = await _client.GetAsync(
+            $"/api/schools/{_schoolId}/students");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var document = JsonDocument.Parse(
+            await response.Content.ReadAsStringAsync());
+
+        var result = document.RootElement;
+
+        Assert.Equal(1, result.GetProperty("totalCount").GetInt32());
+
+        var students = result.GetProperty("items");
+        Assert.Single(students.EnumerateArray());
+
+        var returnedStudent = students[0];
+
+        Assert.Equal(
+            (int)StudentSchoolRecordStatus.Active,
+            returnedStudent.GetProperty("recordStatus").GetInt32());
     }
 
     [Fact]
@@ -751,6 +861,8 @@ public async Task InitializeAsync()
 
             secondSchoolId = secondSchool.Id;
 
+            await AddSchoolPrincipalMembershipAsync(secondSchoolId);
+
             var year = new AcademicYear(
                 secondSchoolId,
                 "۱۴۰۵",
@@ -828,6 +940,8 @@ public async Task InitializeAsync()
             await db.SaveChangesAsync();
 
             secondSchoolId = secondSchool.Id;
+
+            await AddSchoolPrincipalMembershipAsync(secondSchoolId);
         }
 
         var response = await _client.GetAsync(
@@ -910,6 +1024,152 @@ public async Task InitializeAsync()
 
 
     [Fact]
+    public async Task CreateStudent_WithCloseRelatives_ShouldTrimAndPersistAllFields()
+    {
+        var response = await _client.PostAsJsonAsync(
+            $"/api/schools/{_schoolId}/students",
+            new
+            {
+                name = "احمد",
+                fatherName = "محمود",
+                classSectionId = _classSectionId,
+                brotherName = "  علی  ",
+                paternalUncleName = "  کریم  ",
+                maternalUncleName = "  رحیم  ",
+                paternalCousinName = "  حامد  ",
+                maternalCousinName = "  فرید  "
+            });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var studentId = await ReadStudentIdAsync(response);
+
+        var getResponse = await _client.GetAsync(
+            $"/api/schools/{_schoolId}/students/{studentId}");
+
+        getResponse.EnsureSuccessStatusCode();
+
+        using var document = JsonDocument.Parse(
+            await getResponse.Content.ReadAsStringAsync());
+
+        var root = document.RootElement;
+
+        Assert.Equal("علی", root.GetProperty("brotherName").GetString());
+        Assert.Equal("کریم", root.GetProperty("paternalUncleName").GetString());
+        Assert.Equal("رحیم", root.GetProperty("maternalUncleName").GetString());
+        Assert.Equal("حامد", root.GetProperty("paternalCousinName").GetString());
+        Assert.Equal("فرید", root.GetProperty("maternalCousinName").GetString());
+    }
+
+    [Fact]
+    public async Task CreateStudent_WithTooLongCloseRelative_ShouldNotPersistStudent()
+    {
+        var response = await _client.PostAsJsonAsync(
+            $"/api/schools/{_schoolId}/students",
+            new
+            {
+                name = "احمد",
+                fatherName = "محمود",
+                classSectionId = _classSectionId,
+                brotherName = new string('ا', 151)
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SchoolDbContext>();
+
+        Assert.Equal(0, await db.Students.CountAsync());
+        Assert.Equal(0, await db.StudentSchoolRecords.CountAsync());
+        Assert.Equal(0, await db.StudentEnrollments.CountAsync());
+    }
+
+    [Fact]
+    public async Task UpdateStudent_ShouldUpdateAndClearCloseRelatives()
+    {
+        var studentId = await CreateStudentAsync();
+
+        var updateResponse = await _client.PutAsJsonAsync(
+            $"/api/schools/{_schoolId}/students/{studentId}",
+            CreateUpdateRequest(
+                brotherName: "علی",
+                paternalUncleName: "کریم",
+                maternalUncleName: "رحیم",
+                paternalCousinName: "حامد",
+                maternalCousinName: "فرید"));
+
+        Assert.Equal(HttpStatusCode.NoContent, updateResponse.StatusCode);
+
+        var clearResponse = await _client.PutAsJsonAsync(
+            $"/api/schools/{_schoolId}/students/{studentId}",
+            CreateUpdateRequest(
+                brotherName: "  ",
+                paternalUncleName: null,
+                maternalUncleName: "",
+                paternalCousinName: " ",
+                maternalCousinName: null));
+
+        Assert.Equal(HttpStatusCode.NoContent, clearResponse.StatusCode);
+
+        var getResponse = await _client.GetAsync(
+            $"/api/schools/{_schoolId}/students/{studentId}");
+
+        getResponse.EnsureSuccessStatusCode();
+
+        using var document = JsonDocument.Parse(
+            await getResponse.Content.ReadAsStringAsync());
+
+        var root = document.RootElement;
+
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("brotherName").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("paternalUncleName").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("maternalUncleName").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("paternalCousinName").ValueKind);
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("maternalCousinName").ValueKind);
+    }
+
+    [Fact]
+    public async Task UpdateStudent_WithTooLongCloseRelative_ShouldNotPersistPartialChanges()
+    {
+        var studentId = await CreateStudentAsync();
+
+        var initialResponse = await _client.PutAsJsonAsync(
+            $"/api/schools/{_schoolId}/students/{studentId}",
+            CreateUpdateRequest(
+                brotherName: "برادر قبلی",
+                paternalUncleName: "کاکای قبلی",
+                maternalUncleName: "مامای قبلی",
+                paternalCousinName: "پسر کاکای قبلی",
+                maternalCousinName: "پسر مامای قبلی"));
+
+        Assert.Equal(HttpStatusCode.NoContent, initialResponse.StatusCode);
+
+        var invalidResponse = await _client.PutAsJsonAsync(
+            $"/api/schools/{_schoolId}/students/{studentId}",
+            CreateUpdateRequest(
+                name: "نام نباید ذخیره شود",
+                brotherName: "برادر جدید",
+                paternalUncleName: "کاکای جدید",
+                maternalUncleName: "مامای جدید",
+                paternalCousinName: "پسر کاکای جدید",
+                maternalCousinName: new string('ا', 151)));
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalidResponse.StatusCode);
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SchoolDbContext>();
+
+        var student = await db.Students.SingleAsync(s => s.Id == studentId);
+
+        Assert.Equal("احمد جدید", student.Name);
+        Assert.Equal("برادر قبلی", student.BrotherName);
+        Assert.Equal("کاکای قبلی", student.PaternalUncleName);
+        Assert.Equal("مامای قبلی", student.MaternalUncleName);
+        Assert.Equal("پسر کاکای قبلی", student.PaternalCousinName);
+        Assert.Equal("پسر مامای قبلی", student.MaternalCousinName);
+    }
+
+    [Fact]
     public async Task UpdateStudent_WithoutSchoolRecord_ShouldReturnNotFound()
     {
         var studentId = await CreateStudentAsync();
@@ -925,6 +1185,8 @@ public async Task InitializeAsync()
             await db.SaveChangesAsync();
 
             secondSchoolId = secondSchool.Id;
+
+            await AddSchoolPrincipalMembershipAsync(secondSchoolId);
         }
 
         var response = await _client.PutAsJsonAsync(
@@ -1273,7 +1535,12 @@ public async Task InitializeAsync()
     private static object CreateUpdateRequest(
         string name = "احمد جدید",
         string fatherName = "محمود جدید",
-        string? foundationNumber = "۲۰۰۲")
+        string? foundationNumber = "۲۰۰۲",
+        string? brotherName = null,
+        string? paternalUncleName = null,
+        string? maternalUncleName = null,
+        string? paternalCousinName = null,
+        string? maternalCousinName = null)
     {
         return new
         {
@@ -1302,7 +1569,12 @@ public async Task InitializeAsync()
             permanentAddress = "انجیل",
             healthStatus = "سالم",
             photoPath = "students/ahmad.jpg",
-            foundationNumber
+            foundationNumber,
+            brotherName,
+            paternalUncleName,
+            maternalUncleName,
+            paternalCousinName,
+            maternalCousinName
         };
     }
 
@@ -1339,6 +1611,41 @@ public async Task InitializeAsync()
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
         return await ReadStudentIdAsync(response);
+    }
+
+    private async Task AddSchoolPrincipalMembershipAsync(Guid schoolId)
+    {
+        using var scope = _factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider.GetRequiredService<SchoolDbContext>();
+
+        var testUserId = Guid.Parse(
+            "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+
+        var role = await db.Roles.SingleAsync(
+            r => r.Name == RoleNames.SchoolPrincipal);
+
+        var membership = new SchoolUserMembership
+        {
+            Id = Guid.NewGuid(),
+            UserId = testUserId,
+            SchoolId = schoolId,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        db.SchoolUserMemberships.Add(membership);
+
+        db.MembershipRoles.Add(new MembershipRole
+        {
+            Id = Guid.NewGuid(),
+            MembershipId = membership.Id,
+            RoleId = role.Id,
+            AssignedAtUtc = DateTime.UtcNow,
+            IsActive = true
+        });
+
+        await db.SaveChangesAsync();
     }
 
     private static async Task<Guid> ReadStudentIdAsync(

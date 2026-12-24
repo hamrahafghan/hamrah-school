@@ -60,6 +60,27 @@ public sealed class AuthController : ControllerBase
     }
 
     [Authorize]
+    [HttpGet("me")]
+    public async Task<IActionResult> GetCurrentUser()
+    {
+        var user = await _userManager.GetUserAsync(User);
+
+        if (user is null || !user.IsActive)
+            return Unauthorized();
+
+        var isSystemAdmin = await _userManager.IsInRoleAsync(
+            user,
+            RoleNames.SystemAdmin);
+
+        return Ok(new
+        {
+            userId = user.Id,
+            userName = user.UserName,
+            isSystemAdmin
+        });
+    }
+
+    [Authorize]
     [HttpPost("logout")]
     public async Task<IActionResult> Logout()
     {

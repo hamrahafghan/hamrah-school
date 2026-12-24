@@ -4,6 +4,7 @@
     <Project Path="src/HamrahSchool.Core/HamrahSchool.Core.csproj" />
     <Project Path="src/HamrahSchool.Desktop/HamrahSchool.Desktop.csproj" />
     <Project Path="src/HamrahSchool.Infrastructure/HamrahSchool.Infrastructure.csproj" />
+    <Project Path="src/HamrahSchool.Setup/HamrahSchool.Setup.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HamrahSchool.Tests/HamrahSchool.Tests.csproj" />

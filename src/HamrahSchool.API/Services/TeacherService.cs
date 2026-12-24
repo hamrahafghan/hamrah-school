@@ -70,6 +70,8 @@ public class TeacherService
             t.PermanentAddress,
             t.CurrentAddress,
             t.PhotoPath,
+            t.WeeklyTeachingHours,
+            t.HasPrimaryClassroomQualification,
             t.CreatedAtUtc,
             t.IsActive))
         .ToListAsync(cancellationToken);
@@ -171,6 +173,10 @@ public class TeacherService
             request.PermanentAddress,
             request.CurrentAddress);
 
+        teacher.SetWeeklyTeachingHours(request.WeeklyTeachingHours);
+        teacher.SetPrimaryClassroomQualification(
+            request.HasPrimaryClassroomQualification);
+
         _db.Teachers.Add(teacher);
 
         await _db.SaveChangesAsync(cancellationToken);
@@ -218,6 +224,10 @@ public class TeacherService
         request.PhoneNumber,
         request.PermanentAddress,
         request.CurrentAddress);
+
+    teacher.SetWeeklyTeachingHours(request.WeeklyTeachingHours);
+    teacher.SetPrimaryClassroomQualification(
+        request.HasPrimaryClassroomQualification);
 
     await _db.SaveChangesAsync(cancellationToken);
 
@@ -279,6 +289,8 @@ public async Task<TeacherResponse?> ActivateAsync(
             teacher.PermanentAddress,
             teacher.CurrentAddress,
             teacher.PhotoPath,
+            teacher.WeeklyTeachingHours,
+            teacher.HasPrimaryClassroomQualification,
             teacher.CreatedAtUtc,
             teacher.IsActive);
     }

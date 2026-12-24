@@ -1,0 +1,392 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HamrahSchool.Desktop.ViewModels"
+             x:Class="HamrahSchool.Desktop.Views.SubjectManagementView"
+             x:DataType="vm:SubjectManagementViewModel"
+             FlowDirection="RightToLeft"
+             FontFamily="avares://HamrahSchool.Desktop/Assets/Fonts#Noto Sans Arabic">
+
+    <ScrollViewer>
+        <StackPanel Margin="28" Spacing="18">
+
+            <!-- عنوان صفحه -->
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="5">
+                    <TextBlock Text="مدیریت مضامین درسی"
+                               FontSize="26"
+                               FontWeight="Bold"/>
+                    <TextBlock Text="مدیریت فهرست مضامین، نصاب درسی و ساعات هفتگی صنف‌ها"
+                               Foreground="#64748B"
+                               FontSize="14"/>
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Content="تازه‌سازی"
+                        Command="{Binding RefreshCommand}"
+                        Padding="18,10"
+                        VerticalAlignment="Center"/>
+            </Grid>
+
+            <!-- پیام‌ها -->
+            <Border Background="#FEF2F2"
+                    CornerRadius="8"
+                    Padding="12"
+                    IsVisible="{Binding HasError}">
+                <TextBlock Text="{Binding ErrorMessage}"
+                           Foreground="#B91C1C"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <Border Background="#ECFDF5"
+                    CornerRadius="8"
+                    Padding="12"
+                    IsVisible="{Binding HasSuccess}">
+                <TextBlock Text="{Binding SuccessMessage}"
+                           Foreground="#047857"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <TextBlock Text="در حال دریافت اطلاعات..."
+                       IsVisible="{Binding IsLoading}"
+                       Foreground="#64748B"/>
+
+            <!-- فهرست مضامین -->
+            <Border Background="White"
+                    BorderBrush="#E2E8F0"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="18">
+
+                <StackPanel Spacing="14">
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="فهرست مضامین"
+                                   FontSize="19"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+
+                        <Button Grid.Column="1"
+                                Content="مضمون جدید"
+                                Command="{Binding NewSubjectCommand}"
+                                IsVisible="{Binding IsSystemAdmin}"
+                                Background="#2563EB"
+                                Foreground="White"
+                                Padding="16,9"/>
+                    </Grid>
+
+                    <Border Background="#F8FAFC"
+                            CornerRadius="8"
+                            Padding="14"
+                            IsVisible="{Binding !HasSubjects}">
+                        <TextBlock Text="هنوز مضمونی ثبت نشده است."
+                                   HorizontalAlignment="Center"
+                                   Foreground="#64748B"/>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding Subjects}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SubjectOption">
+                                <Border BorderBrush="#E2E8F0"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="12"
+                                        Margin="0,0,0,8">
+
+                                    <Grid ColumnDefinitions="*,Auto"
+                                          ColumnSpacing="12">
+
+                                        <StackPanel Spacing="5"
+                                                    VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontSize="16"
+                                                       FontWeight="SemiBold"/>
+
+                                            <StackPanel Orientation="Horizontal"
+                                                        Spacing="12">
+                                                <TextBlock Text="{Binding Code}"
+                                                           FontSize="13"
+                                                           Foreground="#64748B"/>
+                                                <TextBlock Text="{Binding StatusName}"
+                                                           FontSize="13"
+                                                           Foreground="#64748B"/>
+                                            </StackPanel>
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="1"
+                                                    Orientation="Horizontal"
+                                                    Spacing="7"
+                                                    VerticalAlignment="Center"
+                                                    IsVisible="{Binding $parent[ItemsControl].DataContext.IsSystemAdmin}">
+
+                                            <Button Content="ویرایش"
+                                                    Command="{Binding $parent[ItemsControl].DataContext.EditSubjectCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    Padding="12,7"/>
+
+                                            <Button Content="غیرفعال‌سازی"
+                                                    Command="{Binding $parent[ItemsControl].DataContext.DeactivateSubjectCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    IsVisible="{Binding IsActive}"
+                                                    Padding="12,7"/>
+                                        </StackPanel>
+
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                </StackPanel>
+            </Border>
+
+            <!-- فرم ثبت یا ویرایش مضمون -->
+            <Border Background="#F8FAFC"
+                    BorderBrush="#CBD5E1"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="18"
+                    IsVisible="{Binding IsSystemAdmin}">
+
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{Binding SubjectFormTitle}"
+                               FontSize="18"
+                               FontWeight="SemiBold"/>
+
+                    <TextBlock Text="کد مضمون"/>
+                    <TextBox Text="{Binding SubjectCode}"
+                             PlaceholderText="مثلاً MATH"
+                             MinHeight="42"
+                             MaxLength="30"
+                             IsReadOnly="{Binding IsEditingSubject}"/>
+
+                    <TextBlock Text="نام مضمون"/>
+                    <TextBox Text="{Binding SubjectName}"
+                             PlaceholderText="نام مضمون را وارد کنید"
+                             MinHeight="42"
+                             MaxLength="150"/>
+
+                    <Button Content="ذخیره مضمون"
+                            Command="{Binding SaveSubjectCommand}"
+                            IsEnabled="{Binding !IsSaving}"
+                            HorizontalAlignment="Left"
+                            Background="#059669"
+                            Foreground="White"
+                            Padding="22,10"/>
+                </StackPanel>
+            </Border>
+
+            <!-- مدیریت نصاب -->
+            <Border Background="White"
+                    BorderBrush="#E2E8F0"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="18">
+
+                <StackPanel Spacing="14">
+                    <TextBlock Text="نصاب‌های درسی"
+                               FontSize="19"
+                               FontWeight="SemiBold"/>
+
+                    <ComboBox ItemsSource="{Binding Curricula}"
+                              SelectedItem="{Binding SelectedCurriculum}"
+                              HorizontalAlignment="Stretch"
+                              MinHeight="42">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CurriculumOption">
+                                <TextBlock Text="{Binding DisplayName}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+
+                    <ItemsControl ItemsSource="{Binding Curricula}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:CurriculumOption">
+                                <Border Background="#F8FAFC"
+                                        CornerRadius="8"
+                                        Padding="12"
+                                        Margin="0,0,0,7">
+                                    <Grid ColumnDefinitions="*,Auto"
+                                          ColumnSpacing="10">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding EffectiveFromAcademicYear}"
+                                                       FontSize="13"
+                                                       Foreground="#64748B"/>
+                                            <TextBlock Text="{Binding StatusName}"
+                                                       FontSize="12"
+                                                       Foreground="#64748B"/>
+                                        </StackPanel>
+
+                                        <Button Grid.Column="1"
+                                                Content="فعال‌سازی"
+                                                Command="{Binding $parent[ItemsControl].DataContext.ActivateCurriculumCommand}"
+                                                CommandParameter="{Binding}"
+                                                IsVisible="{Binding $parent[ItemsControl].DataContext.IsSystemAdmin}"
+                                                IsEnabled="{Binding !IsActive}"
+                                                VerticalAlignment="Center"
+                                                Padding="12,7"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Border Background="#F1F5F9"
+                            CornerRadius="8"
+                            Padding="14"
+                            IsVisible="{Binding IsSystemAdmin}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="ایجاد نصاب جدید"
+                                       FontWeight="SemiBold"
+                                       FontSize="16"/>
+
+                            <TextBlock Text="نام نصاب"/>
+                            <TextBox Text="{Binding CurriculumName}"
+                                     PlaceholderText="مثلاً نصاب درسی سال جدید"
+                                     MinHeight="40"/>
+
+                            <TextBlock Text="سال تعلیمی"/>
+                            <TextBox Text="{Binding EffectiveFromAcademicYear}"
+                                     PlaceholderText="مثلاً ۱۴۰۶"
+                                     MinHeight="40"/>
+
+                            <Button Content="ایجاد نصاب"
+                                    Command="{Binding CreateCurriculumCommand}"
+                                    IsEnabled="{Binding !IsSaving}"
+                                    HorizontalAlignment="Left"
+                                    Background="#2563EB"
+                                    Foreground="White"
+                                    Padding="20,9"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- مضامین هر صنف -->
+            <Border Background="White"
+                    BorderBrush="#E2E8F0"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="18">
+
+                <StackPanel Spacing="14">
+
+                    <TextBlock Text="مضامین و ساعات هفتگی صنف"
+                               FontSize="19"
+                               FontWeight="SemiBold"/>
+
+                    <Grid ColumnDefinitions="*,*"
+                          ColumnSpacing="12">
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="صنف"/>
+                            <ComboBox ItemsSource="{Binding GradeNumbers}"
+                                      SelectedItem="{Binding SelectedGradeNumber}"
+                                      MinHeight="42"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1"
+                                    Spacing="6">
+                            <TextBlock Text="نصاب انتخاب‌شده"/>
+                            <TextBlock Text="{Binding SelectedCurriculum.DisplayName}"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="Wrap"
+                                       MinHeight="42"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Background="#F8FAFC"
+                            CornerRadius="8"
+                            Padding="14"
+                            IsVisible="{Binding !HasGradeSubjects}">
+                        <TextBlock Text="برای این صنف هنوز مضمونی در نصاب ثبت نشده است."
+                                   HorizontalAlignment="Center"
+                                   Foreground="#64748B"
+                                   TextWrapping="Wrap"/>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding GradeSubjects}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GradeSubjectOption">
+                                <Border BorderBrush="#E2E8F0"
+                                        BorderThickness="1"
+                                        CornerRadius="8"
+                                        Padding="12"
+                                        Margin="0,0,0,7">
+                                    <Grid ColumnDefinitions="*,Auto"
+                                          ColumnSpacing="10">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="{Binding SubjectName}"
+                                                       FontWeight="SemiBold"
+                                                       FontSize="15"/>
+                                            <TextBlock Text="{Binding SubjectCode}"
+                                                       Foreground="#64748B"
+                                                       FontSize="12"/>
+                                        </StackPanel>
+
+                                        <Border Grid.Column="1"
+                                                Background="#EFF6FF"
+                                                CornerRadius="7"
+                                                Padding="12,7"
+                                                VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding WeeklyHours, StringFormat='{}{0} ساعت در هفته'}"
+                                                       Foreground="#1D4ED8"
+                                                       FontWeight="SemiBold"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- تنظیم ساعات مضمون -->
+                    <Border Background="#F1F5F9"
+                            CornerRadius="8"
+                            Padding="14"
+                            IsVisible="{Binding IsSystemAdmin}">
+
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="ثبت یا تغییر ساعات مضمون"
+                                       FontSize="16"
+                                       FontWeight="SemiBold"/>
+
+                            <TextBlock Text="انتخاب مضمون"/>
+                            <ComboBox ItemsSource="{Binding ActiveSubjects}"
+                                      SelectedItem="{Binding SelectedSubject}"
+                                      MinHeight="42">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:SubjectOption">
+                                        <TextBlock Text="{Binding Name}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+                            <TextBlock Text="ساعات در هفته"/>
+                            <NumericUpDown Value="{Binding WeeklyHours}"
+                                           Minimum="1"
+                                           Maximum="40"
+                                           Increment="1"
+                                           MinHeight="42"/>
+
+                            <Button Content="ذخیره مضمون و ساعات"
+                                    Command="{Binding SaveGradeSubjectCommand}"
+                                    IsEnabled="{Binding !IsSaving}"
+                                    HorizontalAlignment="Left"
+                                    Background="#059669"
+                                    Foreground="White"
+                                    Padding="20,10"/>
+                        </StackPanel>
+                    </Border>
+
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="تغییرات مدیریتی این بخش فقط برای مدیر سیستم مجاز است."
+                       Foreground="#64748B"
+                       FontSize="12"
+                       HorizontalAlignment="Center"/>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -12,6 +12,8 @@ public class TeacherAssignment
 
     public Guid TeacherId { get; private set; }
 
+    public Guid? PrimaryClassroomAssignmentGroupId { get; private set; }
+
     public DateTime CreatedAtUtc { get; private set; }
 
     public bool IsActive { get; private set; }
@@ -24,7 +26,8 @@ public class TeacherAssignment
         Guid academicYearId,
         Guid classSectionId,
         Guid gradeSubjectId,
-        Guid teacherId)
+        Guid teacherId,
+        Guid? primaryClassroomAssignmentGroupId = null)
     {
         if (academicYearId == Guid.Empty)
             throw new ArgumentException("سال تعلیمی معتبر نیست.");
@@ -43,6 +46,7 @@ public class TeacherAssignment
         ClassSectionId = classSectionId;
         GradeSubjectId = gradeSubjectId;
         TeacherId = teacherId;
+        PrimaryClassroomAssignmentGroupId = primaryClassroomAssignmentGroupId;
         CreatedAtUtc = DateTime.UtcNow;
         IsActive = true;
     }

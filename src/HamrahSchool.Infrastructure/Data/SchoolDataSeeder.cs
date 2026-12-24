@@ -220,7 +220,6 @@ public static class SchoolDataSeeder
                 "نصاب درسی مکاتب",
                 AcademicYearName
             );
-
             db.CurriculumPlans.Add(curriculum);
             await db.SaveChangesAsync();
         }

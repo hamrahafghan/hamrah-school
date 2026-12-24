@@ -1,4 +1,6 @@
+using System.Security.Claims;
 using HamrahSchool.API.Contracts.Students;
+using HamrahSchool.API.Services;
 using HamrahSchool.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +12,14 @@ namespace HamrahSchool.API.Controllers;
 public class StudentRecordsController : ControllerBase
 {
     private readonly SchoolDbContext _dbContext;
+    private readonly SchoolAccessService _schoolAccessService;
 
-    public StudentRecordsController(SchoolDbContext dbContext)
+    public StudentRecordsController(
+        SchoolDbContext dbContext,
+        SchoolAccessService schoolAccessService)
     {
         _dbContext = dbContext;
+        _schoolAccessService = schoolAccessService;
     }
 
     // دریافت مشخصات هویتی و تمام پرونده‌ها و سوابق تعلیمی شاگرد
@@ -22,7 +28,61 @@ public class StudentRecordsController : ControllerBase
         Guid studentId,
         CancellationToken cancellationToken)
     {
-        // دریافت هویت اصلی شاگرد
+        // شناسایی کاربر جاری
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                          ?? User.FindFirstValue("sub");
+
+        if (!Guid.TryParse(userIdValue, out var userId))
+        {
+            return Unauthorized();
+        }
+
+        // دریافت فهرست مکاتبی که کاربر اجازه مشاهده آن‌ها را دارد
+        var accessibleSchoolIds =
+            await _schoolAccessService.GetAccessibleSchoolIdsAsync(
+                userId,
+                cancellationToken);
+
+        if (accessibleSchoolIds.Count == 0)
+        {
+            return NotFound(new
+            {
+                message = "شاگرد موردنظر در سوابق مکاتب قابل‌دسترسی پیدا نشد."
+            });
+        }
+
+        // فقط پرونده‌های متعلق به مکاتب مجاز دریافت می‌شوند
+        var schoolRecords = await (
+            from schoolRecord in _dbContext.StudentSchoolRecords.AsNoTracking()
+
+            join school in _dbContext.Schools.AsNoTracking()
+                on schoolRecord.SchoolId equals school.Id
+
+            where schoolRecord.StudentId == studentId
+                  && accessibleSchoolIds.Contains(schoolRecord.SchoolId)
+
+            orderby schoolRecord.AdmissionDate
+
+            select new
+            {
+                Record = schoolRecord,
+                SchoolName = school.Name
+            }
+        ).ToListAsync(cancellationToken);
+
+        if (schoolRecords.Count == 0)
+        {
+            return NotFound(new
+            {
+                message = "شاگرد موردنظر در سوابق مکاتب قابل‌دسترسی پیدا نشد."
+            });
+        }
+
+        var schoolRecordIds = schoolRecords
+            .Select(item => item.Record.Id)
+            .ToList();
+
+        // هویت شاگرد فقط پس از احراز وجود پرونده مجاز دریافت می‌شود
         var student = await _dbContext.Students
             .AsNoTracking()
             .FirstOrDefaultAsync(
@@ -36,28 +96,6 @@ public class StudentRecordsController : ControllerBase
                 message = "شاگرد موردنظر پیدا نشد."
             });
         }
-
-        // دریافت تمام پرونده‌های اداری شاگرد در مکاتب
-        var schoolRecords = await (
-            from schoolRecord in _dbContext.StudentSchoolRecords.AsNoTracking()
-
-            join school in _dbContext.Schools.AsNoTracking()
-                on schoolRecord.SchoolId equals school.Id
-
-            where schoolRecord.StudentId == studentId
-
-            orderby schoolRecord.AdmissionDate
-
-            select new
-            {
-                Record = schoolRecord,
-                SchoolName = school.Name
-            }
-        ).ToListAsync(cancellationToken);
-
-        var schoolRecordIds = schoolRecords
-            .Select(item => item.Record.Id)
-            .ToList();
 
         // دریافت تاریخچه تغییر وضعیت تمام پرونده‌های شاگرد
         var statusHistoryRows = await _dbContext

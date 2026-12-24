@@ -1,7 +1,11 @@
+using System.Security.Claims;
 using HamrahSchool.API.Contracts.Schools;
+using HamrahSchool.API.Services;
 using HamrahSchool.Core.Entities;
 using HamrahSchool.Core.Enums;
 using HamrahSchool.Infrastructure.Data;
+using HamrahSchool.Infrastructure.Identity;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,18 +16,40 @@ namespace HamrahSchool.API.Controllers;
 public class SchoolsController : ControllerBase
 {
     private readonly SchoolDbContext _dbContext;
+    private readonly SchoolAccessService _schoolAccess;
 
-    public SchoolsController(SchoolDbContext dbContext)
+    public SchoolsController(
+        SchoolDbContext dbContext,
+        SchoolAccessService schoolAccess)
     {
         _dbContext = dbContext;
+        _schoolAccess = schoolAccess;
+    }
+
+    private bool TryGetCurrentUserId(out Guid userId)
+    {
+        var value =
+            User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+
+        return Guid.TryParse(value, out userId);
     }
 
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<SchoolResponse>>> GetAll(
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Forbid();
+
+        var accessibleSchoolIds =
+            await _schoolAccess.GetAccessibleSchoolIdsAsync(
+                userId,
+                cancellationToken);
+
         var schools = await _dbContext.Schools
             .AsNoTracking()
+            .Where(s => accessibleSchoolIds.Contains(s.Id))
             .OrderBy(s => s.Name)
             .Select(s => new SchoolResponse(
                 s.Id,
@@ -42,6 +68,17 @@ public class SchoolsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Forbid();
+
+        var canAccess = await _schoolAccess.CanAccessSchoolAsync(
+            id,
+            userId,
+            cancellationToken);
+
+        if (!canAccess)
+            return Forbid();
+
         var school = await _dbContext.Schools
             .AsNoTracking()
             .Where(s => s.Id == id)
@@ -63,6 +100,7 @@ public class SchoolsController : ControllerBase
         return Ok(school);
     }
 
+    [Authorize(Roles = RoleNames.SystemAdmin)]
     [HttpPost]
     public async Task<ActionResult<SchoolResponse>> Create(
         CreateSchoolRequest request,

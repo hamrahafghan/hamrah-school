@@ -71,6 +71,7 @@ public sealed class SubjectMarkSheetServiceIntegrationTests : IAsyncLifetime
         var curriculumPlan = new CurriculumPlan(
             "نصاب آزمایشی",
             "۱۴۰۵");
+        curriculumPlan.ApproveAndActivate();
 
         var subject = new Subject(
             "TEST-001",

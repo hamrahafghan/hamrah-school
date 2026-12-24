@@ -1,0 +1,371 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HamrahSchool.Desktop.ViewModels"
+             x:Class="HamrahSchool.Desktop.Views.TeacherManagementView"
+             x:DataType="vm:TeacherManagementViewModel"
+             FlowDirection="RightToLeft"
+             FontFamily="avares://HamrahSchool.Desktop/Assets/Fonts#Noto Sans Arabic">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28" Spacing="18">
+
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="5">
+                    <TextBlock Text="مدیریت استادان"
+                               FontSize="25"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+                    <TextBlock Text="{Binding SchoolName, StringFormat='فهرست استادان مکتب: {0}'}"
+                               FontSize="13"
+                               Foreground="#718096"/>
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Content="＋ ثبت استاد جدید"
+                        Command="{Binding ShowCreateFormCommand}"
+                        Background="#24517D"
+                        Foreground="White"
+                        Padding="18,12"
+                        CornerRadius="7"/>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*"
+                  ColumnSpacing="14">
+                <Border Background="White" CornerRadius="10" Padding="18">
+                    <StackPanel Spacing="7">
+                        <TextBlock Text="تعداد نتایج"
+                                   Foreground="#718096"
+                                   FontSize="12"/>
+                        <TextBlock Text="{Binding TotalTeachers}"
+                                   FontSize="26"
+                                   FontWeight="Bold"
+                                   Foreground="#24517D"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1"
+                        Background="White"
+                        CornerRadius="10"
+                        Padding="18">
+                    <StackPanel Spacing="7">
+                        <TextBlock Text="تعداد نمایش داده‌شده"
+                                   Foreground="#718096"
+                                   FontSize="12"/>
+                        <TextBlock Text="{Binding DisplayedTeachers}"
+                                   FontSize="26"
+                                   FontWeight="Bold"
+                                   Foreground="#16805D"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Background="White" CornerRadius="10" Padding="16">
+                <Grid ColumnDefinitions="*,170,Auto" ColumnSpacing="10">
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             PlaceholderText="جستجو: نام، نام پدر، شماره استاد، تذکره..."
+                             MinHeight="42"
+                             Padding="11"
+                             VerticalContentAlignment="Center"/>
+
+                    <ComboBox Grid.Column="1"
+                              ItemsSource="{Binding StatusOptions}"
+                              SelectedItem="{Binding SelectedStatus}"
+                              MinHeight="42"/>
+
+                    <Button Grid.Column="2"
+                            Content="جستجو و تازه‌سازی"
+                            Command="{Binding SearchCommand}"
+                            IsEnabled="{Binding !IsLoading}"
+                            Background="#24517D"
+                            Foreground="White"
+                            Padding="14,9"
+                            CornerRadius="7"/>
+                </Grid>
+            </Border>
+
+            <Border Background="#FFF1F0"
+                    BorderBrush="#F2C5C1"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="13"
+                    IsVisible="{Binding HasError}">
+                <TextBlock Text="{Binding ErrorMessage}"
+                           Foreground="#A33A32"
+                           FontSize="12"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <Border Background="#EAF7F0"
+                    BorderBrush="#B9E3CA"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="13"
+                    IsVisible="{Binding HasSuccess}">
+                <TextBlock Text="{Binding SuccessMessage}"
+                           Foreground="#16734A"
+                           FontSize="12"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <Border Background="White"
+                    CornerRadius="8"
+                    Padding="14"
+                    IsVisible="{Binding IsLoading}">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="12"
+                            HorizontalAlignment="Center">
+                    <ProgressBar IsIndeterminate="True"
+                                 Width="100"
+                                 Height="6"/>
+                    <TextBlock Text="در حال دریافت اطلاعات استادان..."
+                               Foreground="#52647A"
+                               FontSize="12"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <!-- فرم ثبت و ویرایش استاد -->
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="20"
+                    IsVisible="{Binding IsFormVisible}">
+                <StackPanel Spacing="14">
+                    <TextBlock Text="{Binding FormTitle}"
+                               FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+
+                    <Grid ColumnDefinitions="*,*,*"
+                          RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                          ColumnSpacing="12"
+                          RowSpacing="12">
+
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="نام *" FontSize="12"/>
+                            <TextBox Text="{Binding FirstName}"
+                                     PlaceholderText="نام استاد"
+                                     MinHeight="40"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Spacing="5">
+                            <TextBlock Text="تخلص *" FontSize="12"/>
+                            <TextBox Text="{Binding LastName}"
+                                     PlaceholderText="تخلص استاد"
+                                     MinHeight="40"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Spacing="5">
+                            <TextBlock Text="نام پدر *" FontSize="12"/>
+                            <TextBox Text="{Binding FatherName}"
+                                     PlaceholderText="نام پدر"
+                                     MinHeight="40"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Spacing="5">
+                            <TextBlock Text="نام پدرکلان" FontSize="12"/>
+                            <TextBox Text="{Binding GrandfatherName}"
+                                     MinHeight="40"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="5">
+                            <TextBlock Text="جنسیت *" FontSize="12"/>
+                            <ComboBox ItemsSource="{Binding GenderOptions}"
+                                      SelectedItem="{Binding SelectedGender}"
+                                      MinHeight="40">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1" Grid.Column="2" Spacing="5">
+                            <TextBlock Text="تاریخ تولد" FontSize="12"/>
+                            <TextBox Text="{Binding DateOfBirth}"
+                                     PlaceholderText="YYYY-MM-DD"
+                                     MinHeight="40"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Spacing="5">
+                            <TextBlock Text="شماره تذکره" FontSize="12"/>
+                            <TextBox Text="{Binding NationalId}"
+                                     MinHeight="40"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="1" Spacing="5">
+                            <TextBlock Text="شماره تماس" FontSize="12"/>
+                            <TextBox Text="{Binding PhoneNumber}"
+                                     MinHeight="40"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="2" Spacing="5">
+                            <TextBlock Text="آدرس اصلی" FontSize="12"/>
+                            <TextBox Text="{Binding PermanentAddress}"
+                                     MinHeight="40"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="3"
+                                    Grid.ColumnSpan="3"
+                                    Spacing="5">
+                            <TextBlock Text="آدرس فعلی" FontSize="12"/>
+                            <TextBox Text="{Binding CurrentAddress}"
+                                     MinHeight="40"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="4"
+                                    Grid.Column="0"
+                                    Spacing="5">
+                            <TextBlock Text="ساعات تدریس در هفته (۲۴ تا ۳۰)" FontSize="12"/>
+                            <ComboBox ItemsSource="{Binding WeeklyTeachingHourOptions}"
+                                      SelectedItem="{Binding WeeklyTeachingHours}"
+                                      MinHeight="40"/>
+                        </StackPanel>
+
+                        <CheckBox Grid.Row="4"
+                                  Grid.Column="1"
+                                  Grid.ColumnSpan="2"
+                                  Content="دارای صلاحیت اصول صنفی (تدریس صنف‌های اول تا سوم)"
+                                  IsChecked="{Binding HasPrimaryClassroomQualification}"
+                                  VerticalAlignment="Center"
+                                  Margin="0,20,0,0"/>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="10"
+                                HorizontalAlignment="Left">
+                        <Button Content="ذخیره اطلاعات"
+                                Command="{Binding SaveCommand}"
+                                IsEnabled="{Binding !IsSaving}"
+                                Background="#16805D"
+                                Foreground="White"
+                                Padding="20,10"
+                                CornerRadius="6"/>
+
+                        <Button Content="انصراف"
+                                Command="{Binding CancelFormCommand}"
+                                Background="#E9EDF3"
+                                Foreground="#344054"
+                                Padding="20,10"
+                                CornerRadius="6"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- فهرست استادان -->
+            <Border Background="White" CornerRadius="10" Padding="18">
+                <StackPanel Spacing="13">
+                    <TextBlock Text="فهرست استادان"
+                               FontSize="17"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled">
+                        <StackPanel MinWidth="1145" Spacing="0">
+                            <Border Background="#F0F3F8"
+                                    CornerRadius="6"
+                                    Padding="11">
+                                <Grid ColumnDefinitions="100,155,130,75,125,120,90,100,170">
+                                    <TextBlock Text="شماره استاد" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="1" Text="نام و تخلص" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="2" Text="نام پدر" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="3" Text="جنسیت" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="4" Text="شماره تذکره" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="5" Text="شماره تماس" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="6" Text="ساعات هفتگی" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="7" Text="وضعیت" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Grid.Column="8" Text="عملیات" FontSize="11" FontWeight="Bold"/>
+                                </Grid>
+                            </Border>
+
+                            <ItemsControl ItemsSource="{Binding Teachers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:TeacherListItemViewModel">
+                                        <Border BorderBrush="#E9EDF3"
+                                                BorderThickness="0,0,0,1"
+                                                Padding="10">
+                                            <Grid ColumnDefinitions="100,155,130,75,125,120,90,100,170">
+                                                <TextBlock Text="{Binding TeacherNumber}"
+                                                           FontSize="11"
+                                                           VerticalAlignment="Center"/>
+
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding FullName}"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"/>
+
+                                                <TextBlock Grid.Column="2"
+                                                           Text="{Binding FatherName}"
+                                                           FontSize="12"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"/>
+
+                                                <TextBlock Grid.Column="3"
+                                                           Text="{Binding GenderName}"
+                                                           FontSize="11"
+                                                           VerticalAlignment="Center"/>
+
+                                                <TextBlock Grid.Column="4"
+                                                           Text="{Binding NationalId}"
+                                                           FontSize="11"
+                                                           VerticalAlignment="Center"/>
+
+                                                <TextBlock Grid.Column="5"
+                                                           Text="{Binding PhoneNumber}"
+                                                           FontSize="11"
+                                                           VerticalAlignment="Center"/>
+
+                                                <TextBlock Grid.Column="6"
+                                                           Text="{Binding WeeklyTeachingHours, StringFormat='{}{0} ساعت'}"
+                                                           FontSize="11"
+                                                           VerticalAlignment="Center"/>
+
+                                                <TextBlock Grid.Column="7"
+                                                           Text="{Binding StatusName}"
+                                                           FontSize="11"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"/>
+
+                                                <StackPanel Grid.Column="8"
+                                                            Orientation="Horizontal"
+                                                            Spacing="6">
+                                                    <Button Content="ویرایش"
+                                                            Command="{Binding $parent[ItemsControl].DataContext.EditTeacherCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            Background="#24517D"
+                                                            Foreground="White"
+                                                            Padding="9,6"
+                                                            FontSize="10"
+                                                            CornerRadius="5"/>
+
+                                                    <Button Content="{Binding ToggleActionName}"
+                                                            Command="{Binding $parent[ItemsControl].DataContext.ToggleActiveCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            Background="#FFF1F0"
+                                                            Foreground="#A33A32"
+                                                            Padding="9,6"
+                                                            FontSize="10"
+                                                            CornerRadius="5"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <TextBlock Text="هیچ استادی با مشخصات جستجو‌شده یافت نشد."
+                               IsVisible="{Binding HasNoTeachers}"
+                               HorizontalAlignment="Center"
+                               Foreground="#8492A6"
+                               Margin="10"/>
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

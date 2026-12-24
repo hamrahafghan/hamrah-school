@@ -38,5 +38,11 @@ public sealed record CreateStudentRequest(
     string? PhotoPath,
 
     DateOnly? AdmissionDate = null,
-    Guid? StudentId = null
+    Guid? StudentId = null,
+
+    string? BrotherName = null,
+    string? PaternalUncleName = null,
+    string? MaternalUncleName = null,
+    string? PaternalCousinName = null,
+    string? MaternalCousinName = null
 );

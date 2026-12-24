@@ -1,0 +1,264 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HamrahSchool.Desktop.ViewModels"
+             x:Class="HamrahSchool.Desktop.Views.StudentManagementView"
+             x:DataType="vm:StudentManagementViewModel"
+             FlowDirection="RightToLeft"
+             FontFamily="avares://HamrahSchool.Desktop/Assets/Fonts#Noto Sans Arabic">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28" Spacing="20">
+
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="5">
+                    <TextBlock Text="مدیریت شاگردان"
+                               FontSize="25"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+                    <TextBlock Text="مشاهده شاگردان فعال در سال تعلیمی انتخاب‌شده"
+                               FontSize="13"
+                               Foreground="#718096"/>
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Content="＋ ثبت‌نام شاگرد جدید"
+                        Command="{Binding NavigateCommand}"
+                        CommandParameter="ثبت‌نام شاگردان"
+                        Background="#24517D"
+                        Foreground="White"
+                        Padding="18,12"
+                        CornerRadius="7"/>
+            </Grid>
+
+            <Grid ColumnDefinitions="*,*"
+                  ColumnSpacing="14">
+                <Border Background="White" CornerRadius="10" Padding="20">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="تعداد نتایج مطابق جستجو"
+                                   Foreground="#718096"
+                                   FontSize="13"/>
+                        <TextBlock Text="{Binding TotalStudents}"
+                                   FontSize="27"
+                                   FontWeight="Bold"
+                                   Foreground="#24517D"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="20">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="تعداد نمایش داده‌شده"
+                                   Foreground="#718096"
+                                   FontSize="13"/>
+                        <TextBlock Text="{Binding DisplayedStudents}"
+                                   FontSize="27"
+                                   FontWeight="Bold"
+                                   Foreground="#16805D"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Background="White" CornerRadius="10" Padding="18">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             PlaceholderText="جستجو بر اساس نام، نام پدر یا شماره شاگرد..."
+                             Padding="12"
+                             MinHeight="42"/>
+                    <Button Grid.Column="1"
+                            Content="⟳ تازه‌سازی"
+                            Command="{Binding RefreshCommand}"
+                            IsEnabled="{Binding !IsLoading}"
+                            Background="#24517D"
+                            Foreground="White"
+                            Padding="18,10"
+                            CornerRadius="7"/>
+                </Grid>
+            </Border>
+
+            <!-- فیلتر صنف و بخش صنفی -->
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="18">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="فیلتر شاگردان بر اساس صنف"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+
+                    <Grid ColumnDefinitions="*,*"
+                          ColumnSpacing="14">
+                        <StackPanel Spacing="7">
+                            <TextBlock Text="صنف"
+                                       FontSize="12"
+                                       Foreground="#52647A"/>
+
+                            <ComboBox ItemsSource="{Binding Grades}"
+                                      SelectedItem="{Binding SelectedGrade}"
+                                      MinHeight="42"
+                                      HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Spacing="7">
+                            <TextBlock Text="بخش صنفی"
+                                       FontSize="12"
+                                       Foreground="#52647A"/>
+
+                            <ComboBox ItemsSource="{Binding SectionsForSelectedGrade}"
+                                      SelectedItem="{Binding SelectedSection}"
+                                      MinHeight="42"
+                                      HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Background="#FFF1F0"
+                    BorderBrush="#F2C5C1"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="14"
+                    IsVisible="{Binding HasError}">
+                <TextBlock Text="{Binding ErrorMessage}"
+                           Foreground="#A33A32"
+                           FontSize="12"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <Border Background="White"
+                    CornerRadius="8"
+                    Padding="18"
+                    IsVisible="{Binding IsLoading}">
+                <StackPanel Orientation="Horizontal"
+                            Spacing="12"
+                            HorizontalAlignment="Center">
+                    <ProgressBar IsIndeterminate="True"
+                                 Width="100"
+                                 Height="6"/>
+                    <TextBlock Text="در حال دریافت اطلاعات شاگردان..."
+                               Foreground="#52647A"
+                               FontSize="12"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White" CornerRadius="10" Padding="18">
+                <StackPanel Spacing="14">
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="فهرست شاگردان"
+                                   FontSize="17"
+                                   FontWeight="Bold"
+                                   Foreground="#172B4D"/>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding DisplayedStudents, StringFormat='تعداد نمایش: {0}'}"
+                                   FontSize="12"
+                                   Foreground="#718096"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled">
+                        <StackPanel MinWidth="900" Spacing="0">
+
+                            <Border Background="#F0F3F8"
+                                    CornerRadius="6"
+                                    Padding="10">
+                                <Grid ColumnDefinitions="105,170,150,90,75,120,120">
+                                    <TextBlock Text="شماره شاگرد" FontWeight="Bold" FontSize="11"/>
+                                    <TextBlock Grid.Column="1" Text="نام شاگرد" FontWeight="Bold" FontSize="11"/>
+                                    <TextBlock Grid.Column="2" Text="نام پدر" FontWeight="Bold" FontSize="11"/>
+                                    <TextBlock Grid.Column="3" Text="صنف" FontWeight="Bold" FontSize="11"/>
+                                    <TextBlock Grid.Column="4" Text="بخش" FontWeight="Bold" FontSize="11"/>
+                                    <TextBlock Grid.Column="5" Text="وضعیت پرونده" FontWeight="Bold" FontSize="11"/>
+                                    <TextBlock Grid.Column="6" Text="عملیات" FontWeight="Bold" FontSize="11"/>
+                                </Grid>
+                            </Border>
+
+                            <ItemsControl ItemsSource="{Binding Students}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:StudentListItemViewModel">
+                                        <Border BorderBrush="#E9EDF3"
+                                                BorderThickness="0,0,0,1"
+                                                Padding="10">
+                                            <Grid ColumnDefinitions="105,170,150,90,75,120,120">
+                                                <TextBlock Text="{Binding StudentNumber}"
+                                                           FontSize="11"
+                                                           Foreground="#52647A"
+                                                           VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding FullName}"
+                                                           FontSize="12"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="2"
+                                                           Text="{Binding FatherName}"
+                                                           FontSize="12"
+                                                           Foreground="#52647A"
+                                                           VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="3"
+                                                           Text="{Binding GradeName}"
+                                                           FontSize="12"
+                                                           VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="4"
+                                                           Text="{Binding SectionName}"
+                                                           FontSize="12"
+                                                           VerticalAlignment="Center"/>
+                                                <TextBlock Grid.Column="5"
+                                                           Text="{Binding Status}"
+                                                           FontSize="11"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"/>
+                                                <Button Grid.Column="6"
+                                                        Content="مشاهده پرونده"
+                                                        Command="{Binding $parent[ItemsControl].DataContext.OpenStudentCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        Background="#24517D"
+                                                        Foreground="White"
+                                                        Padding="8,6"
+                                                        FontSize="11"
+                                                        CornerRadius="5"
+                                                        HorizontalAlignment="Stretch"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <TextBlock Text="هیچ شاگردی با مشخصات جستجو‌شده یافت نشد."
+                               IsVisible="{Binding HasNoStudents}"
+                               HorizontalAlignment="Center"
+                               Foreground="#8492A6"
+                               Margin="10"/>
+
+                    <Border Background="#FFF8E8"
+                            CornerRadius="6"
+                            Padding="12"
+                            IsVisible="{Binding HasMoreStudents}">
+                        <TextBlock Text="تعداد نتایج بیشتر از ۱۰۰ شاگرد است. در این نسخه فقط ۱۰۰ مورد نخست نمایش داده می‌شود."
+                                   FontSize="12"
+                                   Foreground="#94651B"
+                                   TextWrapping="Wrap"/>
+                    </Border>
+
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

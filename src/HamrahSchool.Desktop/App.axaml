@@ -1,15 +1,56 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HamrahSchool.Desktop.ViewModels"
+             xmlns:views="using:HamrahSchool.Desktop.Views"
              x:Class="HamrahSchool.Desktop.App"
-             xmlns:local="using:HamrahSchool.Desktop"
-             RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+             RequestedThemeVariant="Light">
 
     <Application.DataTemplates>
-        <local:ViewLocator />
+
+        <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
+            <views:DashboardView/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:StudentManagementViewModel}">
+            <views:StudentManagementView/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:StudentRegistrationViewModel}">
+            <views:StudentRegistrationView/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:StudentDetailViewModel}">
+            <views:StudentDetailView/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:TeacherManagementViewModel}">
+            <views:TeacherManagementView/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:TeacherTeachingManagementViewModel}">
+            <views:TeacherTeachingManagementView/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:ClassSectionManagementViewModel}">
+            <views:ClassSectionManagementView/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:SubjectManagementViewModel}">
+            <views:SubjectManagementView/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:UserManagementViewModel}">
+            <views:UserManagementView/>
+        </DataTemplate>
+
+        <DataTemplate DataType="{x:Type vm:ModulePageViewModel}">
+            <views:ModulePageView/>
+        </DataTemplate>
+
     </Application.DataTemplates>
 
     <Application.Styles>
-        <Fluent2Theme />
+        <Fluent2Theme/>
     </Application.Styles>
+
 </Application>

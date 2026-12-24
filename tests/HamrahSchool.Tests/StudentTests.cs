@@ -67,6 +67,110 @@ public class StudentTests
     }
 
     [Fact]
+    public void UpdateCloseRelatives_ShouldNormalizeAllFields()
+    {
+        var student = new Student("احمد", "محمد");
+
+        student.UpdateCloseRelatives(
+            " برادر ",
+            " کاکا ",
+            " ماما ",
+            " پسر کاکا ",
+            " پسر ماما ");
+
+        Assert.Equal("برادر", student.BrotherName);
+        Assert.Equal("کاکا", student.PaternalUncleName);
+        Assert.Equal("ماما", student.MaternalUncleName);
+        Assert.Equal("پسر کاکا", student.PaternalCousinName);
+        Assert.Equal("پسر ماما", student.MaternalCousinName);
+    }
+
+    [Fact]
+    public void UpdateCloseRelatives_WithEmptyValues_ShouldClearAllFields()
+    {
+        var student = new Student("احمد", "محمد");
+
+        student.UpdateCloseRelatives(
+            "برادر",
+            "کاکا",
+            "ماما",
+            "پسر کاکا",
+            "پسر ماما");
+
+        student.UpdateCloseRelatives(
+            null,
+            "",
+            "   ",
+            null,
+            "");
+
+        Assert.Null(student.BrotherName);
+        Assert.Null(student.PaternalUncleName);
+        Assert.Null(student.MaternalUncleName);
+        Assert.Null(student.PaternalCousinName);
+        Assert.Null(student.MaternalCousinName);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void UpdateCloseRelatives_WithAnyFieldLongerThan150Characters_ShouldThrow(
+        int invalidFieldIndex)
+    {
+        var student = new Student("احمد", "محمد");
+        var longValue = new string('ا', 151);
+
+        var values = new string?[]
+        {
+            "برادر",
+            "کاکا",
+            "ماما",
+            "پسر کاکا",
+            "پسر ماما"
+        };
+
+        values[invalidFieldIndex] = longValue;
+
+        Assert.Throws<ArgumentException>(() =>
+            student.UpdateCloseRelatives(
+                values[0],
+                values[1],
+                values[2],
+                values[3],
+                values[4]));
+    }
+
+    [Fact]
+    public void UpdateCloseRelatives_ShouldValidateAllFieldsBeforeChangingAnyValue()
+    {
+        var student = new Student("احمد", "محمد");
+
+        student.UpdateCloseRelatives(
+            "برادر قبلی",
+            "کاکای قبلی",
+            "مامای قبلی",
+            "پسر کاکای قبلی",
+            "پسر مامای قبلی");
+
+        Assert.Throws<ArgumentException>(() =>
+            student.UpdateCloseRelatives(
+                "برادر جدید",
+                "کاکای جدید",
+                "مامای جدید",
+                "پسر کاکای جدید",
+                new string('ا', 151)));
+
+        Assert.Equal("برادر قبلی", student.BrotherName);
+        Assert.Equal("کاکای قبلی", student.PaternalUncleName);
+        Assert.Equal("مامای قبلی", student.MaternalUncleName);
+        Assert.Equal("پسر کاکای قبلی", student.PaternalCousinName);
+        Assert.Equal("پسر مامای قبلی", student.MaternalCousinName);
+    }
+
+    [Fact]
     public void DeactivateAndActivate_ShouldChangeStudentStatus()
     {
         var student = new Student("احمد", "محمد");

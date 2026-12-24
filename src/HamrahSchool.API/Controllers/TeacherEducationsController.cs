@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using HamrahSchool.API.Contracts.TeacherEducations;
 using HamrahSchool.API.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -9,10 +10,33 @@ namespace HamrahSchool.API.Controllers;
 public class TeacherEducationsController : ControllerBase
 {
     private readonly TeacherEducationService _service;
+    private readonly SchoolAccessService _schoolAccess;
 
-    public TeacherEducationsController(TeacherEducationService service)
+    public TeacherEducationsController(
+        TeacherEducationService service,
+        SchoolAccessService schoolAccess)
     {
         _service = service;
+        _schoolAccess = schoolAccess;
+    }
+
+    private async Task<bool> HasTeacherAccessAsync(
+        Guid schoolId,
+        bool manage,
+        CancellationToken cancellationToken)
+    {
+        var userIdValue =
+            User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+
+        if (!Guid.TryParse(userIdValue, out var userId))
+            return false;
+
+        return manage
+            ? await _schoolAccess.CanManageTeachersAsync(
+                schoolId, userId, cancellationToken)
+            : await _schoolAccess.CanViewTeachersAsync(
+                schoolId, userId, cancellationToken);
     }
 
     [HttpPost]
@@ -22,6 +46,9 @@ public class TeacherEducationsController : ControllerBase
         [FromBody] CreateTeacherEducationRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasTeacherAccessAsync(schoolId, true, cancellationToken))
+            return Forbid();
+
         try
         {
             var education = await _service.CreateAsync(
@@ -56,6 +83,9 @@ public class TeacherEducationsController : ControllerBase
         Guid teacherId,
         CancellationToken cancellationToken)
     {
+        if (!await HasTeacherAccessAsync(schoolId, false, cancellationToken))
+            return Forbid();
+
         try
         {
             var result = await _service.GetListAsync(
@@ -82,6 +112,9 @@ public class TeacherEducationsController : ControllerBase
         Guid educationId,
         CancellationToken cancellationToken)
     {
+        if (!await HasTeacherAccessAsync(schoolId, false, cancellationToken))
+            return Forbid();
+
         var education = await _service.GetByIdAsync(
             schoolId,
             teacherId,
@@ -107,6 +140,9 @@ public class TeacherEducationsController : ControllerBase
         [FromBody] UpdateTeacherEducationRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasTeacherAccessAsync(schoolId, true, cancellationToken))
+            return Forbid();
+
         try
         {
             var education = await _service.UpdateAsync(

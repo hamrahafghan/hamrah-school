@@ -10,7 +10,7 @@ public sealed class SchoolAccessService
     private readonly SchoolDbContext _db;
     private readonly UserManager<ApplicationUser> _userManager;
 
-    private static readonly string[] SectionViewerRoles =
+    private static readonly string[] SchoolViewerRoles =
     [
         RoleNames.Teacher,
         RoleNames.HeadTeacher,
@@ -19,7 +19,7 @@ public sealed class SchoolAccessService
         RoleNames.EducationSupervisor
     ];
 
-    private static readonly string[] SectionManagerRoles =
+    private static readonly string[] SchoolManagerRoles =
     [
         RoleNames.HeadTeacher,
         RoleNames.TeachingDirector,
@@ -39,11 +39,8 @@ public sealed class SchoolAccessService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        return HasSchoolAccessAsync(
-            schoolId,
-            userId,
-            SectionViewerRoles,
-            cancellationToken);
+        return HasSchoolRoleAsync(
+            schoolId, userId, SchoolViewerRoles, cancellationToken);
     }
 
     public Task<bool> CanManageSectionsAsync(
@@ -51,14 +48,146 @@ public sealed class SchoolAccessService
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        return HasSchoolAccessAsync(
+        return HasSchoolRoleAsync(
+            schoolId, userId, SchoolManagerRoles, cancellationToken);
+    }
+
+    public Task<bool> CanViewAcademicYearsAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
+            schoolId, userId, SchoolViewerRoles, cancellationToken);
+    }
+
+    public Task<bool> CanManageAcademicYearsAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
             schoolId,
             userId,
-            SectionManagerRoles,
+            [RoleNames.SchoolPrincipal],
             cancellationToken);
     }
 
-    private async Task<bool> HasSchoolAccessAsync(
+    public Task<bool> CanViewAcademicCalendarAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
+            schoolId, userId, SchoolViewerRoles, cancellationToken);
+    }
+
+    public Task<bool> CanManageAcademicCalendarAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
+            schoolId,
+            userId,
+            [RoleNames.SchoolPrincipal],
+            cancellationToken);
+    }
+
+    public async Task<bool> CanManageGlobalAcademicCalendarAsync(
+        Guid userId)
+    {
+        if (userId == Guid.Empty)
+            return false;
+
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        return user is not null &&
+               await _userManager.IsInRoleAsync(user, RoleNames.SystemAdmin);
+    }
+
+    public Task<bool> CanViewStudentsAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
+            schoolId, userId, SchoolViewerRoles, cancellationToken);
+    }
+
+    public Task<bool> CanManageStudentsAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
+            schoolId, userId, SchoolManagerRoles, cancellationToken);
+    }
+
+    public Task<bool> CanViewTeachersAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
+            schoolId, userId, SchoolViewerRoles, cancellationToken);
+    }
+
+    public Task<bool> CanManageTeachersAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
+            schoolId, userId, SchoolManagerRoles, cancellationToken);
+    }
+
+    public Task<bool> CanAccessSchoolAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
+            schoolId, userId, SchoolViewerRoles, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetAccessibleSchoolIdsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty)
+            return [];
+
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+
+        if (user is null)
+            return [];
+
+        if (await _userManager.IsInRoleAsync(user, RoleNames.SystemAdmin))
+        {
+            return await _db.Schools
+                .AsNoTracking()
+                .Select(school => school.Id)
+                .ToListAsync(cancellationToken);
+        }
+
+        return await (
+            from membership in _db.SchoolUserMemberships
+            join membershipRole in _db.MembershipRoles
+                on membership.Id equals membershipRole.MembershipId
+            join role in _db.Roles
+                on membershipRole.RoleId equals role.Id
+            where membership.UserId == userId
+                  && membership.IsActive
+                  && membershipRole.IsActive
+                  && role.Name != null
+                  && SchoolViewerRoles.Contains(role.Name)
+            select membership.SchoolId
+        )
+        .Distinct()
+        .ToListAsync(cancellationToken);
+    }
+
+    private async Task<bool> HasSchoolRoleAsync(
         Guid schoolId,
         Guid userId,
         IReadOnlyCollection<string> allowedRoles,
@@ -72,15 +201,9 @@ public sealed class SchoolAccessService
         if (user is null)
             return false;
 
-        // نقش سراسری مدیر سیستم
-        if (await _userManager.IsInRoleAsync(
-                user,
-                RoleNames.SystemAdmin))
-        {
+        if (await _userManager.IsInRoleAsync(user, RoleNames.SystemAdmin))
             return true;
-        }
 
-        // نقش مکتبی باید در عضویت فعال همان مکتب فعال باشد.
         return await (
             from membership in _db.SchoolUserMemberships
             join membershipRole in _db.MembershipRoles

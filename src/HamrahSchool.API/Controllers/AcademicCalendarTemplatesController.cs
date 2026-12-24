@@ -1,6 +1,8 @@
+using System.Security.Claims;
 using HamrahSchool.API.Contracts.AcademicCalendarTemplates;
 using HamrahSchool.Core.Entities;
 using HamrahSchool.Core.Enums;
+using HamrahSchool.API.Services;
 using HamrahSchool.Infrastructure.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -12,10 +14,14 @@ namespace HamrahSchool.API.Controllers;
 public class AcademicCalendarTemplatesController : ControllerBase
 {
     private readonly SchoolDbContext _dbContext;
+    private readonly SchoolAccessService _schoolAccess;
 
-    public AcademicCalendarTemplatesController(SchoolDbContext dbContext)
+    public AcademicCalendarTemplatesController(
+        SchoolDbContext dbContext,
+        SchoolAccessService schoolAccess)
     {
         _dbContext = dbContext;
+        _schoolAccess = schoolAccess;
     }
 
     // دریافت تمام الگوهای تقویم
@@ -23,8 +29,17 @@ public class AcademicCalendarTemplatesController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<AcademicCalendarTemplateResponse>>> GetAll(
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
+        var accessibleSchoolIds =
+            await _schoolAccess.GetAccessibleSchoolIdsAsync(
+                userId, cancellationToken);
+
         var templates = await _dbContext.AcademicCalendarTemplates
             .AsNoTracking()
+            .Where(t => t.SchoolId == null ||
+                        accessibleSchoolIds.Contains(t.SchoolId.Value))
             .OrderBy(t => t.ClimateZone)
             .ThenBy(t => t.SchoolId)
             .ThenByDescending(t => t.IsActive)
@@ -56,6 +71,22 @@ public class AcademicCalendarTemplatesController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
+        var schoolId = await _dbContext.AcademicCalendarTemplates
+            .AsNoTracking()
+            .Where(t => t.Id == id)
+            .Select(t => t.SchoolId)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (schoolId.HasValue &&
+            !await _schoolAccess.CanViewAcademicCalendarAsync(
+                schoolId.Value, userId, cancellationToken))
+        {
+            return Forbid();
+        }
+
         var template = await _dbContext.AcademicCalendarTemplates
             .AsNoTracking()
             .Where(t => t.Id == id)
@@ -94,6 +125,22 @@ public class AcademicCalendarTemplatesController : ControllerBase
         CreateAcademicCalendarTemplateRequest request,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
+        if (request.SchoolId.HasValue)
+        {
+            if (!await _schoolAccess.CanManageAcademicCalendarAsync(
+                    request.SchoolId.Value, userId, cancellationToken))
+            {
+                return Forbid();
+            }
+        }
+        else if (!await _schoolAccess.CanManageGlobalAcademicCalendarAsync(userId))
+        {
+            return Forbid();
+        }
+
         var validationError = ValidateDetails(
             request.Name,
             request.ClimateZone,
@@ -196,6 +243,9 @@ public class AcademicCalendarTemplatesController : ControllerBase
         UpdateAcademicCalendarTemplateRequest request,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
         var template = await _dbContext.AcademicCalendarTemplates
             .FirstOrDefaultAsync(
                 t => t.Id == id,
@@ -208,6 +258,9 @@ public class AcademicCalendarTemplatesController : ControllerBase
                 message = "الگوی تقویم موردنظر پیدا نشد."
             });
         }
+
+        if (!await CanManageTemplateAsync(template.SchoolId, userId, cancellationToken))
+            return Forbid();
 
         var validationError = ValidateDetails(
             request.Name,
@@ -287,6 +340,9 @@ public class AcademicCalendarTemplatesController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
         var template = await _dbContext.AcademicCalendarTemplates
             .FirstOrDefaultAsync(
                 t => t.Id == id,
@@ -299,6 +355,9 @@ public class AcademicCalendarTemplatesController : ControllerBase
                 message = "الگوی تقویم موردنظر پیدا نشد."
             });
         }
+
+        if (!await CanManageTemplateAsync(template.SchoolId, userId, cancellationToken))
+            return Forbid();
 
         if (template.IsActive)
         {
@@ -376,6 +435,9 @@ await _dbContext.SaveChangesAsync(cancellationToken);
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
         var template = await _dbContext.AcademicCalendarTemplates
             .FirstOrDefaultAsync(
                 t => t.Id == id,
@@ -388,6 +450,9 @@ await _dbContext.SaveChangesAsync(cancellationToken);
                 message = "الگوی تقویم موردنظر پیدا نشد."
             });
         }
+
+        if (!await CanManageTemplateAsync(template.SchoolId, userId, cancellationToken))
+            return Forbid();
 
         if (!template.IsActive)
         {
@@ -414,6 +479,15 @@ await _dbContext.SaveChangesAsync(cancellationToken);
         Guid schoolId,
         CancellationToken cancellationToken)
     {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
+        if (!await _schoolAccess.CanViewAcademicCalendarAsync(
+                schoolId, userId, cancellationToken))
+        {
+            return Forbid();
+        }
+
         var school = await _dbContext.Schools
             .AsNoTracking()
             .Where(s => s.Id == schoolId)
@@ -460,6 +534,31 @@ await _dbContext.SaveChangesAsync(cancellationToken);
         }
 
         return Ok(ToResponse(template));
+    }
+
+    private bool TryGetCurrentUserId(out Guid userId)
+    {
+        userId = Guid.Empty;
+
+        if (User.Identity?.IsAuthenticated != true)
+            return false;
+
+        var userIdValue =
+            User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+
+        return Guid.TryParse(userIdValue, out userId);
+    }
+
+    private Task<bool> CanManageTemplateAsync(
+        Guid? schoolId,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        return schoolId.HasValue
+            ? _schoolAccess.CanManageAcademicCalendarAsync(
+                schoolId.Value, userId, cancellationToken)
+            : _schoolAccess.CanManageGlobalAcademicCalendarAsync(userId);
     }
 
     // اعتبارسنجی مشترک مشخصات الگو

@@ -1,0 +1,348 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HamrahSchool.Desktop.ViewModels"
+             x:Class="HamrahSchool.Desktop.Views.UserManagementView"
+             x:DataType="vm:UserManagementViewModel"
+             FlowDirection="RightToLeft"
+             FontFamily="avares://HamrahSchool.Desktop/Assets/Fonts#Noto Sans Arabic">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+
+        <StackPanel Margin="16" Spacing="16">
+
+            <!-- Header -->
+            <Grid ColumnDefinitions="*,Auto"
+                  ColumnSpacing="12">
+
+                <StackPanel Spacing="5">
+                    <TextBlock Text="مدیریت حساب‌های کاربری"
+                               FontSize="24"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"
+                               TextWrapping="Wrap"/>
+
+                    <TextBlock Text="ایجاد، جستجو و مدیریت حساب‌های کاربران سیستم"
+                               FontSize="13"
+                               Foreground="#718096"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Content="＋ حساب جدید"
+                        Command="{Binding StartCreateCommand}"
+                        Background="#24517D"
+                        Foreground="White"
+                        Padding="14,11"
+                        CornerRadius="7"
+                        VerticalAlignment="Center"/>
+            </Grid>
+
+            <!-- Error -->
+            <Border Background="#FFF1F0"
+                    BorderBrush="#F2C5C1"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12"
+                    IsVisible="{Binding HasError}">
+
+                <TextBlock Text="{Binding ErrorMessage}"
+                           Foreground="#A33A32"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <!-- Status -->
+            <Border Background="#EAF7F0"
+                    BorderBrush="#B8E2C8"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="12"
+                    IsVisible="{Binding HasStatus}">
+
+                <TextBlock Text="{Binding StatusMessage}"
+                           Foreground="#176B43"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <!-- Search -->
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="14">
+
+                <StackPanel Spacing="10">
+
+                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                             PlaceholderText="جستجو بر اساس نام کاربری، ایمیل یا شماره تماس..."
+                             MinHeight="42"
+                             Padding="10"/>
+
+                    <Grid ColumnDefinitions="*,*"
+                          ColumnSpacing="10">
+
+                        <Button Content="جستجو"
+                                Command="{Binding SearchCommand}"
+                                Background="#24517D"
+                                Foreground="White"
+                                Padding="12"
+                                CornerRadius="6"/>
+
+                        <Button Grid.Column="1"
+                                Content="⟳ تازه‌سازی"
+                                Command="{Binding LoadCommand}"
+                                Background="#E9EEF5"
+                                Foreground="#34465C"
+                                Padding="12"
+                                CornerRadius="6"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Users list -->
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="14">
+
+                <StackPanel Spacing="12">
+
+                    <Grid ColumnDefinitions="*,Auto">
+
+                        <TextBlock Text="فهرست کاربران"
+                                   FontSize="17"
+                                   FontWeight="Bold"
+                                   Foreground="#172B4D"/>
+
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Users.Count, StringFormat='تعداد: {0}'}"
+                                   FontSize="12"
+                                   Foreground="#718096"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <Border Height="1"
+                            Background="#E9EDF3"/>
+
+                    <ListBox ItemsSource="{Binding Users}"
+                             SelectedItem="{Binding SelectedUser, Mode=TwoWay}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             MaxHeight="500">
+
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:UserItemViewModel">
+
+                                <Border BorderBrush="#E9EDF3"
+                                        BorderThickness="0,0,0,1"
+                                        Padding="10">
+
+                                    <StackPanel Spacing="10">
+
+                                        <Grid ColumnDefinitions="*,Auto"
+                                              ColumnSpacing="8">
+
+                                            <StackPanel Spacing="4">
+
+                                                <TextBlock Text="{Binding UserName}"
+                                                           FontSize="14"
+                                                           FontWeight="Bold"
+                                                           Foreground="#263B53"
+                                                           TextWrapping="Wrap"/>
+
+                                                <TextBlock Text="{Binding Email}"
+                                                           FontSize="11"
+                                                           Foreground="#8492A6"
+                                                           TextWrapping="Wrap"/>
+
+                                                <TextBlock Text="{Binding PhoneNumber}"
+                                                           FontSize="11"
+                                                           Foreground="#8492A6"/>
+                                            </StackPanel>
+
+                                            <Border Grid.Column="1"
+                                                    Background="#EAF7F0"
+                                                    CornerRadius="12"
+                                                    Padding="9,5"
+                                                    VerticalAlignment="Center">
+
+                                                <Border.Styles>
+                                                    <Style Selector="Border.inactive">
+                                                        <Setter Property="Background"
+                                                                Value="#FFF1F0"/>
+                                                    </Style>
+                                                </Border.Styles>
+
+                                                <TextBlock Text="{Binding StatusText}"
+                                                           FontSize="11"
+                                                           Foreground="#176B43"/>
+                                            </Border>
+                                        </Grid>
+
+                                        <!-- Per-user actions -->
+                                        <Grid ColumnDefinitions="*,*"
+                                              ColumnSpacing="8">
+
+                                            <Button Content="✎ ویرایش"
+                                                    Command="{Binding $parent[UserControl].DataContext.SelectUserCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    Background="#24517D"
+                                                    Foreground="White"
+                                                    Padding="10,8"
+                                                    CornerRadius="6"/>
+
+                                            <Button Grid.Column="1"
+                                                    Content="تغییر وضعیت"
+                                                    Command="{Binding $parent[UserControl].DataContext.ToggleStatusCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    Background="#FFF3E5"
+                                                    Foreground="#94651B"
+                                                    Padding="10,8"
+                                                    CornerRadius="6"/>
+                                        </Grid>
+
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <Border Padding="12"
+                            IsVisible="{Binding IsLoading}">
+
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Center"
+                                    Spacing="10">
+
+                            <ProgressBar IsIndeterminate="True"
+                                         Width="80"
+                                         Height="6"/>
+
+                            <TextBlock Text="در حال دریافت کاربران..."
+                                       FontSize="11"
+                                       Foreground="#718096"/>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="کاربری پیدا نشد."
+                               HorizontalAlignment="Center"
+                               Foreground="#8492A6"
+                               IsVisible="{Binding Users.Count, Converter={x:Static ObjectConverters.IsNull}}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- User form -->
+            <Border Background="White"
+                    CornerRadius="10"
+                    Padding="16">
+
+                <StackPanel Spacing="13">
+
+                    <TextBlock Text="اطلاعات حساب کاربری"
+                               FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+
+                    <TextBlock Text="حالت ایجاد حساب جدید"
+                               FontSize="12"
+                               Foreground="#24517D"
+                               IsVisible="{Binding IsCreating}"/>
+
+                    <TextBlock Text="حالت ویرایش حساب انتخاب‌شده"
+                               FontSize="12"
+                               Foreground="#24517D"
+                               IsVisible="{Binding HasSelectedUser}"/>
+
+                    <TextBlock Text="نام کاربری"
+                               FontSize="12"
+                               Foreground="#52647A"/>
+
+                    <TextBox Text="{Binding UserName}"
+                             PlaceholderText="نام کاربری"
+                             Padding="11"
+                             MinHeight="42"/>
+
+                    <TextBlock Text="ایمیل"
+                               FontSize="12"
+                               Foreground="#52647A"/>
+
+                    <TextBox Text="{Binding Email}"
+                             PlaceholderText="example@domain.com"
+                             Padding="11"
+                             MinHeight="42"/>
+
+                    <TextBlock Text="شماره تماس"
+                               FontSize="12"
+                               Foreground="#52647A"/>
+
+                    <TextBox Text="{Binding PhoneNumber}"
+                             PlaceholderText="شماره تماس"
+                             Padding="11"
+                             MinHeight="42"/>
+
+                    <TextBlock Text="رمز عبور اولیه"
+                               FontSize="12"
+                               Foreground="#52647A"
+                               IsVisible="{Binding IsCreating}"/>
+
+                    <TextBox Text="{Binding Password}"
+                             PasswordChar="●"
+                             PlaceholderText="رمز عبور حساب جدید"
+                             Padding="11"
+                             MinHeight="42"
+                             IsVisible="{Binding IsCreating}"/>
+
+                    <Border Height="1"
+                            Background="#E9EDF3"
+                            Margin="0,5"/>
+
+                    <TextBlock Text="بازنشانی رمز عبور"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               Foreground="#34465C"
+                               IsVisible="{Binding HasSelectedUser}"/>
+
+                    <TextBox Text="{Binding NewPassword}"
+                             PasswordChar="●"
+                             PlaceholderText="رمز عبور جدید"
+                             Padding="11"
+                             MinHeight="42"
+                             IsVisible="{Binding HasSelectedUser}"/>
+
+                    <Button Content="بازنشانی رمز عبور"
+                            Command="{Binding ResetPasswordCommand}"
+                            IsEnabled="{Binding IsSaving, Converter={x:Static BoolConverters.Not}}"
+                            Background="#E9EEF5"
+                            Foreground="#34465C"
+                            Padding="12"
+                            CornerRadius="6"
+                            IsVisible="{Binding HasSelectedUser}"/>
+
+                    <Border Height="1"
+                            Background="#E9EDF3"
+                            Margin="0,5"/>
+
+                    <Button Content="ذخیره اطلاعات"
+                            Command="{Binding SaveCommand}"
+                            IsEnabled="{Binding IsSaving, Converter={x:Static BoolConverters.Not}}"
+                            Background="#24517D"
+                            Foreground="White"
+                            Padding="13"
+                            CornerRadius="6"/>
+
+                    <Button Content="لغو و پاک‌کردن فرم"
+                            Command="{Binding CancelEditCommand}"
+                            Background="#F1F3F6"
+                            Foreground="#52647A"
+                            Padding="12"
+                            CornerRadius="6"/>
+
+                    <TextBlock Text="برای ویرایش، ابتدا دکمه ویرایش کاربر موردنظر را انتخاب کنید."
+                               FontSize="11"
+                               Foreground="#8492A6"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding HasSelectedUser, Converter={x:Static BoolConverters.Not}}"/>
+
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

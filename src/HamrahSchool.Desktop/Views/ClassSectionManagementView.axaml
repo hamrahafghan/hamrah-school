@@ -1,0 +1,208 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HamrahSchool.Desktop.ViewModels"
+             x:Class="HamrahSchool.Desktop.Views.ClassSectionManagementView"
+             x:DataType="vm:ClassSectionManagementViewModel"
+             FlowDirection="RightToLeft"
+             FontFamily="avares://HamrahSchool.Desktop/Assets/Fonts#Noto Sans Arabic">
+
+    <ScrollViewer>
+        <StackPanel Margin="28" Spacing="18">
+
+            <StackPanel Spacing="5">
+                <TextBlock Text="مدیریت صنف‌ها و بخش‌ها"
+                           FontSize="26"
+                           FontWeight="Bold"/>
+                <TextBlock Text="{Binding SchoolName}"
+                           FontSize="15"/>
+                <TextBlock Text="{Binding AcademicYearName}"
+                           FontSize="13"
+                           Foreground="#64748B"/>
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                <Border Grid.Column="0"
+                        Background="#EFF6FF"
+                        CornerRadius="10"
+                        Padding="18">
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="مجموع بخش‌ها"
+                                   Foreground="#475569"/>
+                        <TextBlock Text="{Binding TotalSections}"
+                                   FontSize="28"
+                                   FontWeight="Bold"
+                                   Foreground="#1D4ED8"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1"
+                        Background="#ECFDF5"
+                        CornerRadius="10"
+                        Padding="18">
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="بخش‌های فعال"
+                                   Foreground="#475569"/>
+                        <TextBlock Text="{Binding ActiveSections}"
+                                   FontSize="28"
+                                   FontWeight="Bold"
+                                   Foreground="#047857"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Border Background="White"
+                    BorderBrush="#E2E8F0"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="18">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="انتخاب صنف"
+                               FontSize="17"
+                               FontWeight="SemiBold"/>
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <ComboBox Grid.Column="0"
+                                  ItemsSource="{Binding Grades}"
+                                  SelectedItem="{Binding SelectedGrade}"
+                                  HorizontalAlignment="Stretch"
+                                  MinHeight="42">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:GradeOptionViewModel">
+                                    <TextBlock Text="{Binding Name}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+
+                        <Button Grid.Column="1"
+                                Content="ثبت بخش جدید"
+                                Command="{Binding ShowCreateFormCommand}"
+                                Background="#2563EB"
+                                Foreground="White"
+                                Padding="18,10"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Background="#FEF2F2"
+                    CornerRadius="8"
+                    Padding="12"
+                    IsVisible="{Binding HasError}">
+                <TextBlock Text="{Binding ErrorMessage}"
+                           Foreground="#B91C1C"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <Border Background="#ECFDF5"
+                    CornerRadius="8"
+                    Padding="12"
+                    IsVisible="{Binding HasSuccess}">
+                <TextBlock Text="{Binding SuccessMessage}"
+                           Foreground="#047857"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <Border Background="White"
+                    BorderBrush="#E2E8F0"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="18"
+                    IsVisible="{Binding IsFormVisible}">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="{Binding FormTitle}"
+                               FontSize="18"
+                               FontWeight="SemiBold"/>
+
+                    <TextBlock Text="نام بخش صنفی"/>
+                    <TextBox Text="{Binding SectionName}"
+                             PlaceholderText="مثلاً الف، ب، ج"
+                             MinHeight="42"
+                             MaxLength="50"/>
+
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="10"
+                                HorizontalAlignment="Left">
+                        <Button Content="ذخیره"
+                                Command="{Binding SaveCommand}"
+                                IsEnabled="{Binding !IsSaving}"
+                                Background="#059669"
+                                Foreground="White"
+                                Padding="22,10"/>
+                        <Button Content="انصراف"
+                                Command="{Binding CancelFormCommand}"
+                                Padding="22,10"/>
+                    </StackPanel>
+
+                    <TextBlock Text="در حال ذخیره..."
+                               IsVisible="{Binding IsSaving}"
+                               Foreground="#64748B"/>
+                </StackPanel>
+            </Border>
+
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="بخش‌های صنف انتخاب‌شده"
+                           FontSize="19"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"/>
+
+                <Button Grid.Column="1"
+                        Content="تازه‌سازی"
+                        Command="{Binding RefreshCommand}"
+                        Padding="16,8"/>
+            </Grid>
+
+            <TextBlock Text="در حال دریافت اطلاعات..."
+                       IsVisible="{Binding IsLoading}"
+                       Foreground="#64748B"/>
+
+            <Border Background="#F8FAFC"
+                    CornerRadius="10"
+                    Padding="20"
+                    IsVisible="{Binding HasNoSections}">
+                <TextBlock Text="برای این صنف هنوز بخشی ثبت نشده است."
+                           HorizontalAlignment="Center"
+                           Foreground="#64748B"/>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding DisplayedSections}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ClassSectionItemViewModel">
+                        <Border Background="White"
+                                BorderBrush="#E2E8F0"
+                                BorderThickness="1"
+                                CornerRadius="9"
+                                Padding="15"
+                                Margin="0,0,0,9">
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="12">
+                                <StackPanel Spacing="5"
+                                            VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="17"
+                                               FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding StatusName}"
+                                               FontSize="13"
+                                               Foreground="#64748B"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1"
+                                            Orientation="Horizontal"
+                                            Spacing="8"
+                                            VerticalAlignment="Center">
+                                    <Button Content="ویرایش"
+                                            Command="{Binding $parent[ItemsControl].DataContext.EditSectionCommand}"
+                                            CommandParameter="{Binding}"
+                                            Padding="12,7"/>
+                                    <Button Content="{Binding ToggleActionName}"
+                                            Command="{Binding $parent[ItemsControl].DataContext.ToggleActiveCommand}"
+                                            CommandParameter="{Binding}"
+                                            Padding="12,7"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

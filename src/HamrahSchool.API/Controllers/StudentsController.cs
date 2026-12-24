@@ -1,8 +1,10 @@
 using System.Data;
 using System.Globalization;
+using System.Security.Claims;
 using HamrahSchool.API.Contracts.Students;
 using HamrahSchool.Core.Entities;
 using HamrahSchool.Infrastructure.Data;
+using HamrahSchool.API.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,10 +15,14 @@ namespace HamrahSchool.API.Controllers;
 public class StudentsController : ControllerBase
 {
     private readonly SchoolDbContext _dbContext;
+    private readonly SchoolAccessService _schoolAccessService;
 
-    public StudentsController(SchoolDbContext dbContext)
+    public StudentsController(
+        SchoolDbContext dbContext,
+        SchoolAccessService schoolAccessService)
     {
         _dbContext = dbContext;
+        _schoolAccessService = schoolAccessService;
     }
 
     // دریافت فهرست شاگردان فعال با جستجو و صفحه‌بندی
@@ -24,10 +30,17 @@ public class StudentsController : ControllerBase
     public async Task<ActionResult<StudentListResponse>> GetAll(
         Guid schoolId,
         [FromQuery] string? search,
+        [FromQuery] Guid? academicYearId = null,
+        [FromQuery] Guid? gradeId = null,
+        [FromQuery] Guid? classSectionId = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         CancellationToken cancellationToken = default)
     {
+        if (!await HasStudentAccessAsync(schoolId, false, cancellationToken))
+            return Forbid();
+
+
         if (page < 1)
         {
             return BadRequest(new
@@ -55,6 +68,33 @@ public class StudentsController : ControllerBase
             });
         }
 
+        if (academicYearId.HasValue)
+        {
+            var selectedAcademicYear = await _dbContext.AcademicYears
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    year => year.Id == academicYearId.Value
+                            && year.SchoolId == schoolId,
+                    cancellationToken);
+
+            if (selectedAcademicYear is null)
+            {
+                return NotFound(new
+                {
+                    message = "سال تعلیمی انتخاب‌شده در این مکتب پیدا نشد."
+                });
+            }
+
+            if (selectedAcademicYear.Status !=
+                HamrahSchool.Core.Enums.AcademicYearStatus.Active)
+            {
+                return BadRequest(new
+                {
+                    message = "فهرست شاگردان فقط برای سال تعلیمی فعال قابل دریافت است."
+                });
+            }
+        }
+
         var query =
             from schoolRecord in _dbContext.StudentSchoolRecords.AsNoTracking()
 
@@ -74,6 +114,15 @@ public class StudentsController : ControllerBase
                   && academicYear.SchoolId == schoolId
                   && academicYear.Status ==
                      HamrahSchool.Core.Enums.AcademicYearStatus.Active
+                  && (!academicYearId.HasValue
+                      || academicYear.Id == academicYearId.Value)
+                  && (!classSectionId.HasValue
+                      || enrollment.ClassSectionId == classSectionId.Value)
+                  && (!gradeId.HasValue
+                      || _dbContext.ClassSections.Any(section =>
+                          section.Id == enrollment.ClassSectionId
+                          && section.GradeId == gradeId.Value
+                          && section.IsActive))
 
             select new
             {
@@ -125,6 +174,10 @@ public class StudentsController : ControllerBase
         Guid id,
         CancellationToken cancellationToken)
     {
+        if (!await HasStudentAccessAsync(schoolId, false, cancellationToken))
+            return Forbid();
+
+
         var record = await (
             from schoolRecord in _dbContext.StudentSchoolRecords.AsNoTracking()
 
@@ -179,6 +232,10 @@ public class StudentsController : ControllerBase
         UpdateStudentRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasStudentAccessAsync(schoolId, true, cancellationToken))
+            return Forbid();
+
+
         if (string.IsNullOrWhiteSpace(request.Name)
             || request.Name.Trim().Length > 150)
         {
@@ -219,6 +276,17 @@ public class StudentsController : ControllerBase
             });
         }
 
+        var recordsInOtherSchools = await _dbContext.StudentSchoolRecords
+            .CountAsync(record => record.StudentId == id, cancellationToken);
+
+        if (recordsInOtherSchools > 1)
+        {
+            return Conflict(new
+            {
+                message = "این شاگرد در بیش از یک مکتب پرونده دارد. ویرایش اطلاعات هویتی مشترک از مسیر یک مکتب مجاز نیست."
+            });
+        }
+
         var student = await _dbContext.Students
             .FirstOrDefaultAsync(
                 item => item.Id == id,
@@ -230,6 +298,23 @@ public class StudentsController : ControllerBase
             {
                 message = "شاگرد موردنظر پیدا نشد."
             });
+        }
+
+        // ابتدا اقارب اعتبارسنجی شوند تا درخواست نامعتبر
+        // هیچ‌یک از اطلاعات شاگرد را تغییر ندهد.
+        try
+        {
+            student.UpdateCloseRelatives(
+                request.BrotherName,
+                request.PaternalUncleName,
+                request.MaternalUncleName,
+                request.PaternalCousinName,
+                request.MaternalCousinName
+            );
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
 
         student.SetName(request.Name);
@@ -278,6 +363,10 @@ public class StudentsController : ControllerBase
         CreateStudentRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasStudentAccessAsync(schoolId, true, cancellationToken))
+            return Forbid();
+
+
         // نام و نام پدر فقط هنگام ایجاد هویت جدید الزامی هستند.
         if (!request.StudentId.HasValue)
         {
@@ -499,6 +588,27 @@ public class StudentsController : ControllerBase
             _dbContext.StudentSchoolRecords.Add(schoolRecord);
         }
 
+        // اقارب نزدیک فقط هنگام ایجاد هویت جدید ثبت می‌شوند.
+        // ثبت‌نام مجدد یا ایجاد پرونده در مکتب دیگر نباید
+        // اطلاعات خانوادگی هویت موجود را تغییر دهد.
+        if (!request.StudentId.HasValue)
+        {
+            try
+            {
+                student.UpdateCloseRelatives(
+                    request.BrotherName,
+                    request.PaternalUncleName,
+                    request.MaternalUncleName,
+                    request.PaternalCousinName,
+                    request.MaternalCousinName
+                );
+            }
+            catch (ArgumentException ex)
+            {
+                return BadRequest(new { message = ex.Message });
+            }
+        }
+
         // جلوگیری از ثبت‌نام تکراری همین پرونده در همین سال
         var enrollmentExists = await _dbContext.StudentEnrollments
             .AnyAsync(
@@ -573,6 +683,10 @@ public class StudentsController : ControllerBase
         ChangeStudentClassSectionRequest request,
         CancellationToken cancellationToken)
     {
+        if (!await HasStudentAccessAsync(schoolId, true, cancellationToken))
+            return Forbid();
+
+
         if (request.ClassSectionId == Guid.Empty)
         {
             return BadRequest(new
@@ -703,6 +817,24 @@ public class StudentsController : ControllerBase
         return NoContent();
     }
 
+    private async Task<bool> HasStudentAccessAsync(
+        Guid schoolId,
+        bool manage,
+        CancellationToken cancellationToken)
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                          ?? User.FindFirstValue("sub");
+
+        if (!Guid.TryParse(userIdValue, out var userId))
+            return false;
+
+        return manage
+            ? await _schoolAccessService.CanManageStudentsAsync(
+                schoolId, userId, cancellationToken)
+            : await _schoolAccessService.CanViewStudentsAsync(
+                schoolId, userId, cancellationToken);
+    }
+
     // تولید شماره شاگردی بر اساس آخرین شماره همین مکتب
     private async Task<string> GenerateStudentNumberAsync(
         Guid schoolId,
@@ -789,6 +921,12 @@ public class StudentsController : ControllerBase
 
             student.GuardianName,
             student.GuardianPhone,
+
+            student.BrotherName,
+            student.PaternalUncleName,
+            student.MaternalUncleName,
+            student.PaternalCousinName,
+            student.MaternalCousinName,
 
             student.HealthStatus,
             student.PhotoPath,

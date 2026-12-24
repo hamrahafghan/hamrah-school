@@ -57,6 +57,9 @@ public class SchoolDbContext
     public DbSet<SubjectMarkSheetEntry> SubjectMarkSheetEntries
         => Set<SubjectMarkSheetEntry>();
 
+    public DbSet<SubjectMarkSheetRevision> SubjectMarkSheetRevisions
+        => Set<SubjectMarkSheetRevision>();
+
     public DbSet<AcademicYear> AcademicYears
         => Set<AcademicYear>();
 
@@ -77,6 +80,15 @@ public class SchoolDbContext
 
     public DbSet<TeacherEducation> TeacherEducations
         => Set<TeacherEducation>();
+
+    public DbSet<TeacherSubjectSpecialty> TeacherSubjectSpecialties
+        => Set<TeacherSubjectSpecialty>();
+
+    public DbSet<TeacherAssignment> TeacherAssignments
+        => Set<TeacherAssignment>();
+
+    public DbSet<PrimaryClassroomAssignmentGroup> PrimaryClassroomAssignmentGroups
+        => Set<PrimaryClassroomAssignmentGroup>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -342,6 +354,14 @@ public class SchoolDbContext
             entity.Property(t => t.IsActive)
                 .IsRequired();
 
+            entity.Property(t => t.WeeklyTeachingHours)
+                .HasDefaultValue(30)
+                .IsRequired();
+
+            entity.Property(t => t.HasPrimaryClassroomQualification)
+                .HasDefaultValue(false)
+                .IsRequired();
+
             entity.HasOne<School>()
                 .WithMany()
                 .HasForeignKey(t => t.SchoolId)
@@ -366,6 +386,133 @@ public class SchoolDbContext
                 "\"NationalId\" IS NOT NULL AND \"NationalId\" <> ''");
 
             entity.HasIndex(t => t.SchoolId);
+        });
+
+        // =====================================================
+        // Teacher Subject Specialties
+        // =====================================================
+
+        modelBuilder.Entity<TeacherSubjectSpecialty>(entity =>
+        {
+            entity.ToTable("TeacherSubjectSpecialties");
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.CreatedAtUtc)
+                .IsRequired();
+
+            entity.Property(x => x.IsActive)
+                .IsRequired();
+
+            entity.HasOne<Teacher>()
+                .WithMany()
+                .HasForeignKey(x => x.TeacherId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<Subject>()
+                .WithMany()
+                .HasForeignKey(x => x.SubjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(x => new
+            {
+                x.TeacherId,
+                x.SubjectId
+            })
+            .IsUnique();
+        });
+
+        // =====================================================
+        // Teacher Assignments
+        // =====================================================
+
+        modelBuilder.Entity<TeacherAssignment>(entity =>
+        {
+            entity.ToTable("TeacherAssignments");
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.CreatedAtUtc)
+                .IsRequired();
+
+            entity.Property(x => x.IsActive)
+                .IsRequired();
+
+            entity.HasOne<AcademicYear>()
+                .WithMany()
+                .HasForeignKey(x => x.AcademicYearId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<ClassSection>()
+                .WithMany()
+                .HasForeignKey(x => x.ClassSectionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<GradeSubject>()
+                .WithMany()
+                .HasForeignKey(x => x.GradeSubjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<Teacher>()
+                .WithMany()
+                .HasForeignKey(x => x.TeacherId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<PrimaryClassroomAssignmentGroup>()
+                .WithMany()
+                .HasForeignKey(x => new
+                {
+                    x.PrimaryClassroomAssignmentGroupId,
+                    x.AcademicYearId,
+                    x.ClassSectionId,
+                    x.TeacherId
+                })
+                .HasPrincipalKey(x => new
+                {
+                    x.Id,
+                    x.AcademicYearId,
+                    x.ClassSectionId,
+                    x.TeacherId
+                })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // هر مضمون در هر بخش صنفی فقط یک استاد فعال داشته باشد.
+            entity.HasIndex(x => new
+            {
+                x.AcademicYearId,
+                x.ClassSectionId,
+                x.GradeSubjectId
+            })
+            .IsUnique()
+            .HasFilter("\"IsActive\" = 1");
+
+            entity.HasIndex(x => new
+            {
+                x.TeacherId,
+                x.AcademicYearId
+            });
+        });
+
+        modelBuilder.Entity<PrimaryClassroomAssignmentGroup>(entity =>
+        {
+            entity.ToTable("PrimaryClassroomAssignmentGroups");
+            entity.HasKey(x => x.Id);
+            entity.HasAlternateKey(x => new
+            {
+                x.Id, x.AcademicYearId, x.ClassSectionId, x.TeacherId
+            });
+            entity.Property(x => x.CreatedAtUtc).IsRequired();
+            entity.Property(x => x.IsActive).IsRequired();
+            entity.HasOne<ClassSection>().WithMany()
+                .HasForeignKey(x => new { x.ClassSectionId, x.AcademicYearId })
+                .HasPrincipalKey(x => new { x.Id, x.AcademicYearId })
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Teacher>().WithMany()
+                .HasForeignKey(x => x.TeacherId)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasIndex(x => new { x.AcademicYearId, x.ClassSectionId })
+                .IsUnique()
+                .HasFilter("\"IsActive\" = 1");
         });
 
         // =====================================================
@@ -550,6 +697,21 @@ public class SchoolDbContext
 
             entity.Property(s => s.GuardianPhone)
                 .HasMaxLength(50);
+
+            entity.Property(s => s.BrotherName)
+                .HasMaxLength(150);
+
+            entity.Property(s => s.PaternalUncleName)
+                .HasMaxLength(150);
+
+            entity.Property(s => s.MaternalUncleName)
+                .HasMaxLength(150);
+
+            entity.Property(s => s.PaternalCousinName)
+                .HasMaxLength(150);
+
+            entity.Property(s => s.MaternalCousinName)
+                .HasMaxLength(150);
 
             entity.Property(s => s.CurrentAddress)
                 .HasMaxLength(300);
@@ -748,7 +910,13 @@ public class SchoolDbContext
             entity.Property(c => c.IsActive)
                 .IsRequired();
 
-            entity.HasIndex(c => c.EffectiveFromAcademicYear);
+            entity.Property(c => c.IsApproved)
+                .HasDefaultValue(false)
+                .IsRequired();
+
+            entity.HasIndex(c => c.EffectiveFromAcademicYear)
+                .IsUnique()
+                .HasFilter("\"IsApproved\" = 1");
         });
 
         // =====================================================
@@ -790,6 +958,10 @@ public class SchoolDbContext
                 .IsRequired();
 
             entity.Property(gs => gs.WeeklyHours)
+                .IsRequired();
+
+            entity.Property(gs => gs.IsActive)
+                .HasDefaultValue(true)
                 .IsRequired();
 
             entity.HasOne<CurriculumPlan>()
@@ -1173,6 +1345,16 @@ public class SchoolDbContext
 
             entity.HasIndex(e => e.AcademicYearId);
             entity.HasIndex(e => e.ClassSectionId);
+        });
+
+        modelBuilder.Entity<SubjectMarkSheetRevision>(entity =>
+        {
+            entity.ToTable("SubjectMarkSheetRevisions");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Status).HasConversion<int>().IsRequired();
+            entity.Property(x => x.ReturnReason).HasMaxLength(2000);
+            entity.HasIndex(x => new { x.SubjectMarkSheetId, x.RevisionNumber }).IsUnique();
+            entity.HasOne<SubjectMarkSheet>().WithMany().HasForeignKey(x => x.SubjectMarkSheetId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // =====================================================

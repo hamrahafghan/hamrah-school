@@ -57,6 +57,13 @@ public sealed record StudentResponse(
     string? GuardianName,
     string? GuardianPhone,
 
+    // اقارب نزدیک
+    string? BrotherName,
+    string? PaternalUncleName,
+    string? MaternalUncleName,
+    string? PaternalCousinName,
+    string? MaternalCousinName,
+
     // اطلاعات تکمیلی
     string? HealthStatus,
     string? PhotoPath,

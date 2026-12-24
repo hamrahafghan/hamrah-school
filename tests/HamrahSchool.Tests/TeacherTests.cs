@@ -278,6 +278,39 @@ public class TeacherTests
     }
 
     [Fact]
+    public void CreateTeacher_ShouldHaveDefaultWeeklyTeachingHoursOf30()
+    {
+        var teacher = CreateTeacher();
+
+        Assert.Equal(30, teacher.WeeklyTeachingHours);
+    }
+
+    [Theory]
+    [InlineData(24)]
+    [InlineData(27)]
+    [InlineData(30)]
+    public void SetWeeklyTeachingHours_WithValidValue_ShouldSucceed(int hours)
+    {
+        var teacher = CreateTeacher();
+
+        teacher.SetWeeklyTeachingHours(hours);
+
+        Assert.Equal(hours, teacher.WeeklyTeachingHours);
+    }
+
+    [Theory]
+    [InlineData(23)]
+    [InlineData(31)]
+    [InlineData(0)]
+    public void SetWeeklyTeachingHours_WithInvalidValue_ShouldThrowException(int hours)
+    {
+        var teacher = CreateTeacher();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            teacher.SetWeeklyTeachingHours(hours));
+    }
+
+    [Fact]
     public void Deactivate_ShouldSetIsActiveToFalse()
     {
         var teacher = CreateTeacher();

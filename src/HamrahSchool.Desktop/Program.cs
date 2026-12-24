@@ -23,7 +23,7 @@ sealed class Program
             Console.WriteLine(
                 $"API Address: {apiHost.HttpClient.BaseAddress}");
 
-            BuildAvaloniaApp()
+            BuildAvaloniaApp(apiHost.HttpClient)
                 .StartWithClassicDesktopLifetime(args);
         }
         catch (Exception exception)
@@ -47,8 +47,9 @@ sealed class Program
         }
     }
 
-    public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<App>()
+    public static AppBuilder BuildAvaloniaApp(
+        System.Net.Http.HttpClient httpClient)
+        => AppBuilder.Configure<App>(() => new App(httpClient))
             .UsePlatformDetect()
 #if DEBUG
             .WithDeveloperTools()

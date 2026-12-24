@@ -88,14 +88,30 @@ public class SubjectMarkSheetService
             throw new InvalidOperationException(
                 "این مضمون مربوط به شماره صنف انتخاب‌شده نیست.");
 
+        if (!gradeSubject.IsActive)
+            throw new InvalidOperationException(
+                "مضمون انتخاب‌شده در نصاب غیرفعال است.");
+
         var curriculumPlan = await _db.CurriculumPlans
             .FirstOrDefaultAsync(
                 cp => cp.Id == gradeSubject.CurriculumPlanId,
                 cancellationToken);
 
-        if (curriculumPlan == null || !curriculumPlan.IsActive)
+        if (curriculumPlan == null ||
+            !curriculumPlan.IsActive ||
+            !curriculumPlan.IsApproved ||
+            curriculumPlan.EffectiveFromAcademicYear != academicYear.Name)
             throw new InvalidOperationException(
-                "نصاب درسی این مضمون فعال نیست.");
+                "نصاب تأییدشده و مؤثر برای این سال تعلیمی پیدا نشد.");
+
+        var subjectIsActive = await _db.Subjects
+            .AnyAsync(
+                subject => subject.Id == gradeSubject.SubjectId &&
+                           subject.IsActive,
+                cancellationToken);
+
+        if (!subjectIsActive)
+            throw new InvalidOperationException("مضمون انتخاب‌شده فعال نیست.");
 
         var teacher = await _db.Teachers
             .FirstOrDefaultAsync(

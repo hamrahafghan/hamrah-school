@@ -1,0 +1,234 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HamrahSchool.Desktop.ViewModels"
+             x:Class="HamrahSchool.Desktop.Views.DashboardView"
+             x:DataType="vm:DashboardViewModel"
+             SizeChanged="DashboardView_OnSizeChanged"
+             FlowDirection="RightToLeft"
+             FontFamily="avares://HamrahSchool.Desktop/Assets/Fonts#Noto Sans Arabic">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="20" Spacing="20">
+
+            <StackPanel Spacing="6">
+                <TextBlock Text="خوش آمدید!"
+                           FontSize="26"
+                           FontWeight="Bold"
+                           Foreground="#172B4D"/>
+
+                <TextBlock Text="به سیستم مدیریت مکتب همراه افغان خوش آمدید."
+                           FontSize="13"
+                           Foreground="#718096"/>
+            </StackPanel>
+
+            <!-- کارت‌های آماری؛ تعداد ستون‌ها در CodeBehind تنظیم می‌شود -->
+            <Grid x:Name="StatsGrid"
+                  ColumnSpacing="14"
+                  RowSpacing="14">
+
+                <Border Background="White"
+                        CornerRadius="12"
+                        Padding="18"
+                        BorderBrush="#E8EDF3"
+                        BorderThickness="1">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="شاگردان"
+                                   Foreground="#718096"/>
+                        <TextBlock Text="—"
+                                   FontSize="30"
+                                   FontWeight="Bold"
+                                   Foreground="#245A91"/>
+                        <TextBlock Text="مجموع شاگردان مکتب"
+                                   FontSize="11"
+                                   Foreground="#9AA6B5"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White"
+                        CornerRadius="12"
+                        Padding="18"
+                        BorderBrush="#E8EDF3"
+                        BorderThickness="1">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="استادان"
+                                   Foreground="#718096"/>
+                        <TextBlock Text="—"
+                                   FontSize="30"
+                                   FontWeight="Bold"
+                                   Foreground="#16836A"/>
+                        <TextBlock Text="استادان فعال مکتب"
+                                   FontSize="11"
+                                   Foreground="#9AA6B5"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White"
+                        CornerRadius="12"
+                        Padding="18"
+                        BorderBrush="#E8EDF3"
+                        BorderThickness="1">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="صنف‌ها و بخش‌ها"
+                                   Foreground="#718096"/>
+                        <TextBlock Text="—"
+                                   FontSize="30"
+                                   FontWeight="Bold"
+                                   Foreground="#B7791F"/>
+                        <TextBlock Text="بخش‌های فعال"
+                                   FontSize="11"
+                                   Foreground="#9AA6B5"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White"
+                        CornerRadius="12"
+                        Padding="18"
+                        BorderBrush="#E8EDF3"
+                        BorderThickness="1">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="حاضری امروز"
+                                   Foreground="#718096"/>
+                        <TextBlock Text="—"
+                                   FontSize="30"
+                                   FontWeight="Bold"
+                                   Foreground="#805AD5"/>
+                        <TextBlock Text="وضعیت حاضری شاگردان"
+                                   FontSize="11"
+                                   Foreground="#9AA6B5"/>
+                    </StackPanel>
+                </Border>
+
+            </Grid>
+
+            <!-- بخش‌های پایینی؛ در عرض کم زیر هم قرار می‌گیرند -->
+            <Grid x:Name="SummaryGrid"
+                  ColumnSpacing="16"
+                  RowSpacing="16">
+
+                <Border Background="White"
+                        CornerRadius="12"
+                        Padding="22"
+                        BorderBrush="#E8EDF3"
+                        BorderThickness="1">
+
+                    <StackPanel Spacing="16">
+
+                        <TextBlock Text="دسترسی سریع"
+                                   FontSize="18"
+                                   FontWeight="Bold"
+                                   Foreground="#172B4D"/>
+
+                        <Grid ColumnDefinitions="*,*"
+                              RowDefinitions="Auto,Auto"
+                              ColumnSpacing="12"
+                              RowSpacing="12">
+
+                            <Button Grid.Row="0"
+                                    Grid.Column="0"
+                                    Content="＋   ثبت شاگرد جدید"
+                                    Command="{Binding NavigateCommand}"
+                                    CommandParameter="ثبت‌نام شاگردان"
+                                    HorizontalContentAlignment="Right"
+                                    Padding="16"
+                                    Background="#EDF4FB"
+                                    Foreground="#245A91"
+                                    BorderThickness="0"/>
+
+                            <Button Grid.Row="0"
+                                    Grid.Column="1"
+                                    Content="♙   مدیریت استادان"
+                                    Command="{Binding NavigateCommand}"
+                                    CommandParameter="مدیریت استادان"
+                                    HorizontalContentAlignment="Right"
+                                    Padding="16"
+                                    Background="#EAF6F2"
+                                    Foreground="#16836A"
+                                    BorderThickness="0"/>
+
+                            <Button Grid.Row="1"
+                                    Grid.Column="0"
+                                    Content="▦   مدیریت بخش‌ها"
+                                    Command="{Binding NavigateCommand}"
+                                    CommandParameter="صنف‌ها و بخش‌ها"
+                                    HorizontalContentAlignment="Right"
+                                    Padding="16"
+                                    Background="#FBF4E8"
+                                    Foreground="#A66B18"
+                                    BorderThickness="0"/>
+
+                            <Button Grid.Row="1"
+                                    Grid.Column="1"
+                                    Content="▧   شقه‌های نتایج"
+                                    Command="{Binding NavigateCommand}"
+                                    CommandParameter="شقه‌های نتایج"
+                                    HorizontalContentAlignment="Right"
+                                    Padding="16"
+                                    Background="#F1EDFA"
+                                    Foreground="#805AD5"
+                                    BorderThickness="0"/>
+
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White"
+                        CornerRadius="12"
+                        Padding="22"
+                        BorderBrush="#E8EDF3"
+                        BorderThickness="1">
+
+                    <StackPanel Spacing="14">
+
+                        <TextBlock Text="وضعیت سیستم"
+                                   FontSize="18"
+                                   FontWeight="Bold"
+                                   Foreground="#172B4D"/>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="نسخه برنامه"
+                                       FontSize="11"
+                                       Foreground="#8492A6"/>
+                            <TextBlock Text="نسخه اولیه دسکتاپ"
+                                       FontSize="13"
+                                       Foreground="#263B59"/>
+                        </StackPanel>
+
+                        <Border Height="1"
+                                Background="#EDF0F4"/>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="نوع اجرا"
+                                       FontSize="11"
+                                       Foreground="#8492A6"/>
+                            <TextBlock Text="نسخه دسکتاپ آفلاین"
+                                       FontSize="13"
+                                       Foreground="#263B59"/>
+                        </StackPanel>
+
+                        <Border Height="1"
+                                Background="#EDF0F4"/>
+
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="پایگاه داده"
+                                       FontSize="11"
+                                       Foreground="#8492A6"/>
+                            <TextBlock Text="وضعیت اتصال در حال بررسی"
+                                       FontSize="13"
+                                       Foreground="#B7791F"/>
+                        </StackPanel>
+
+                    </StackPanel>
+                </Border>
+
+            </Grid>
+
+            <TextBlock Text="HAMRAH SCHOOL  |  سیستم مدیریت مکاتب افغانستان"
+                       FontSize="11"
+                       Foreground="#9AA6B5"
+                       HorizontalAlignment="Center"
+                       Margin="0,4,0,12"/>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

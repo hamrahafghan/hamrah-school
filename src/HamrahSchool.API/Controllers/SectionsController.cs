@@ -42,6 +42,28 @@ public class SectionsController : ControllerBase
                 schoolId, userId, cancellationToken);
     }
 
+    // دریافت فهرست صنف‌های تعریف‌شده برای انتخاب در مدیریت بخش‌ها
+    [HttpGet("/api/schools/{schoolId:guid}/grades")]
+    public async Task<ActionResult<IReadOnlyList<GradeOptionResponse>>> GetGrades(
+        Guid schoolId,
+        CancellationToken cancellationToken)
+    {
+        if (!await HasSectionAccessAsync(
+                schoolId, false, cancellationToken))
+            return Forbid();
+
+        var grades = await _dbContext.Grades
+            .AsNoTracking()
+            .OrderBy(g => g.GradeNumber)
+            .Select(g => new GradeOptionResponse(
+                g.Id,
+                g.GradeNumber,
+                g.Name))
+            .ToListAsync(cancellationToken);
+
+        return Ok(grades);
+    }
+
     // دریافت فهرست بخش‌های یک سال تعلیمی
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<ClassSectionResponse>>> GetAll(

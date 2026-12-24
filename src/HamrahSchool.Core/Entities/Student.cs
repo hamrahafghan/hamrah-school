@@ -32,6 +32,14 @@ public class Student
     public string? FatherEducationLevel { get; private set; }
     public string? FatherTazkiraNumber { get; private set; }
 
+    // اقارب نزدیک
+    public string? BrotherName { get; private set; }
+    public string? PaternalUncleName { get; private set; }
+    public string? MaternalUncleName { get; private set; }
+    public string? PaternalCousinName { get; private set; }
+    public string? MaternalCousinName { get; private set; }
+
+    // اطلاعات سرپرست
     public string? GuardianName { get; private set; }
     public string? GuardianPhone { get; private set; }
 
@@ -127,6 +135,38 @@ public class Student
         PermanentAddress = Normalize(permanentAddress);
     }
 
+    public void UpdateCloseRelatives(
+        string? brotherName,
+        string? paternalUncleName,
+        string? maternalUncleName,
+        string? paternalCousinName,
+        string? maternalCousinName)
+    {
+        // ابتدا تمام مقادیر اعتبارسنجی و نرمال‌سازی می‌شوند.
+        // تا پیش از موفقیت همه اعتبارسنجی‌ها، وضعیت موجودیت تغییر نمی‌کند.
+        var normalizedBrotherName =
+            NormalizeOptional(brotherName, 150, "نام برادر");
+
+        var normalizedPaternalUncleName =
+            NormalizeOptional(paternalUncleName, 150, "نام کاکا");
+
+        var normalizedMaternalUncleName =
+            NormalizeOptional(maternalUncleName, 150, "نام ماما");
+
+        var normalizedPaternalCousinName =
+            NormalizeOptional(paternalCousinName, 150, "نام پسر کاکا");
+
+        var normalizedMaternalCousinName =
+            NormalizeOptional(maternalCousinName, 150, "نام پسر ماما");
+
+        // فقط پس از اعتبارسنجی موفق همه مقادیر، تغییرات اعمال می‌شوند.
+        BrotherName = normalizedBrotherName;
+        PaternalUncleName = normalizedPaternalUncleName;
+        MaternalUncleName = normalizedMaternalUncleName;
+        PaternalCousinName = normalizedPaternalCousinName;
+        MaternalCousinName = normalizedMaternalCousinName;
+    }
+
     public void Deactivate() => IsActive = false;
 
     public void Activate() => IsActive = true;
@@ -144,6 +184,20 @@ public class Student
         if (normalized.Length > maxLength)
             throw new ArgumentException(
                 $"طول اطلاعات نمی‌تواند بیشتر از {maxLength} حرف باشد.");
+
+        return normalized;
+    }
+
+    private static string? NormalizeOptional(
+        string? value,
+        int maxLength,
+        string fieldName)
+    {
+        var normalized = Normalize(value);
+
+        if (normalized is not null && normalized.Length > maxLength)
+            throw new ArgumentException(
+                $"{fieldName} نمی‌تواند بیشتر از {maxLength} حرف باشد.");
 
         return normalized;
     }

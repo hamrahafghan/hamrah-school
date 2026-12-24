@@ -12,6 +12,8 @@ public class GradeSubject
 
     public int WeeklyHours { get; private set; }
 
+    public bool IsActive { get; private set; }
+
     private GradeSubject()
     {
     }
@@ -45,6 +47,7 @@ public class GradeSubject
         SubjectId = subjectId;
         GradeNumber = gradeNumber;
         WeeklyHours = weeklyHours;
+        IsActive = true;
     }
 
     public void ChangeWeeklyHours(int weeklyHours)
@@ -56,5 +59,15 @@ public class GradeSubject
             );
 
         WeeklyHours = weeklyHours;
+    }
+
+    public void Deactivate()
+    {
+        IsActive = false;
+    }
+
+    public void Activate()
+    {
+        IsActive = true;
     }
 }

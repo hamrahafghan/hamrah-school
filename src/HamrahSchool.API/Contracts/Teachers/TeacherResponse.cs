@@ -17,6 +17,8 @@ public record TeacherResponse(
     string? PermanentAddress,
     string? CurrentAddress,
     string? PhotoPath,
+    int WeeklyTeachingHours,
+    bool HasPrimaryClassroomQualification,
     DateTime CreatedAtUtc,
     bool IsActive
 );

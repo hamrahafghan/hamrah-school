@@ -1,0 +1,62 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HamrahSchool.Desktop.ViewModels"
+             x:Class="HamrahSchool.Desktop.Views.ModulePageView"
+             x:DataType="vm:ModulePageViewModel"
+             FlowDirection="RightToLeft"
+             FontFamily="avares://HamrahSchool.Desktop/Assets/Fonts#Noto Sans Arabic">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+
+        <StackPanel Margin="28" Spacing="22">
+
+            <Border Background="White"
+                    CornerRadius="14"
+                    Padding="28"
+                    BorderBrush="#E8EDF3"
+                    BorderThickness="1">
+
+                <StackPanel Spacing="16">
+
+                    <TextBlock Text="{Binding Title}"
+                               FontSize="25"
+                               FontWeight="Bold"
+                               Foreground="#172B4D"/>
+
+                    <TextBlock Text="{Binding Description}"
+                               FontSize="14"
+                               Foreground="#718096"
+                               TextWrapping="Wrap"/>
+
+                    <Border Height="1"
+                            Background="#EDF0F4"
+                            Margin="0,8"/>
+
+                    <Border Background="#FFF8E8"
+                            CornerRadius="8"
+                            Padding="16">
+
+                        <StackPanel Spacing="8">
+
+                            <TextBlock Text="مرحله توسعه"
+                                       FontSize="14"
+                                       FontWeight="Bold"
+                                       Foreground="#946200"/>
+
+                            <TextBlock Text="{Binding StatusText}"
+                                       FontSize="13"
+                                       Foreground="#805A16"
+                                       TextWrapping="Wrap"/>
+
+                        </StackPanel>
+
+                    </Border>
+
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+
+    </ScrollViewer>
+
+</UserControl>

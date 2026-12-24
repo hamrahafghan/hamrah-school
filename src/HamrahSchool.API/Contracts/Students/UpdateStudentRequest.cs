@@ -36,5 +36,11 @@ public sealed record UpdateStudentRequest(
     string? HealthStatus,
     string? PhotoPath,
 
-    string? FoundationNumber
+    string? FoundationNumber,
+
+    string? BrotherName = null,
+    string? PaternalUncleName = null,
+    string? MaternalUncleName = null,
+    string? PaternalCousinName = null,
+    string? MaternalCousinName = null
 );

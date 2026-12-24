@@ -1,0 +1,253 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:HamrahSchool.Desktop.ViewModels"
+    x:Class="HamrahSchool.Desktop.Views.TeacherTeachingManagementView"
+    x:DataType="vm:TeacherTeachingManagementViewModel"
+    FlowDirection="RightToLeft"
+    FontFamily="Noto Sans Arabic">
+
+    <ScrollViewer>
+        <StackPanel Margin="24" Spacing="18">
+
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="5">
+                    <TextBlock Text="تخصص و تقسیم تدریس استادان"
+                               FontSize="25"
+                               FontWeight="Bold"/>
+                    <TextBlock Text="{Binding SchoolName}"
+                               FontSize="14"
+                               Opacity="0.75"/>
+                    <TextBlock Text="{Binding AcademicYearName}"
+                               FontSize="13"
+                               Opacity="0.65"/>
+                </StackPanel>
+
+                <Button Grid.Column="1"
+                        Content="تازه‌سازی اطلاعات"
+                        Command="{Binding RefreshCommand}"
+                        VerticalAlignment="Center"
+                        Padding="16,10"/>
+            </Grid>
+
+            <Border Background="#FFF4F6F8"
+                    CornerRadius="10"
+                    Padding="16"
+                    IsVisible="{Binding HasError}">
+                <TextBlock Text="{Binding ErrorMessage}"
+                           Foreground="#FFB3261E"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <Border Background="#FFEAF5EC"
+                    CornerRadius="10"
+                    Padding="16"
+                    IsVisible="{Binding HasSuccess}">
+                <TextBlock Text="{Binding SuccessMessage}"
+                           Foreground="#FF216E39"
+                           TextWrapping="Wrap"/>
+            </Border>
+
+            <Border Background="White"
+                    BorderBrush="#FFE0E4E8"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="18">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="۱. انتخاب استاد"
+                               FontSize="18"
+                               FontWeight="Bold"/>
+
+                    <ComboBox ItemsSource="{Binding Teachers}"
+                              SelectedItem="{Binding SelectedTeacher}"
+                              DisplayMemberBinding="{Binding DisplayName}"
+                              PlaceholderText="استاد مورد نظر را انتخاب کنید"
+                              HorizontalAlignment="Stretch"/>
+
+                    <Border Background="#FFF3F6FA"
+                            CornerRadius="8"
+                            Padding="14">
+                        <StackPanel Spacing="7">
+                            <TextBlock Text="ظرفیت تدریس هفتگی"
+                                       FontWeight="Bold"/>
+                            <TextBlock Text="{Binding CapacitySummary}"
+                                       FontSize="15"
+                                       TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="ظرفیت استاد بر اساس ساعات هفتگی تعیین‌شده در پرونده استاد محاسبه می‌شود."
+                               FontSize="12"
+                               Opacity="0.7"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White"
+                    BorderBrush="#FFE0E4E8"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="18">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="۲. تخصص‌های استاد"
+                               FontSize="18"
+                               FontWeight="Bold"/>
+
+                    <Grid ColumnDefinitions="*,Auto"
+                          ColumnSpacing="10">
+                        <ComboBox ItemsSource="{Binding Subjects}"
+                                  SelectedItem="{Binding SelectedSpecialtySubject}"
+                                  DisplayMemberBinding="{Binding DisplayName}"
+                                  PlaceholderText="مضمون تخصص را انتخاب کنید"
+                                  HorizontalAlignment="Stretch"/>
+
+                        <Button Grid.Column="1"
+                                Content="ثبت تخصص"
+                                Command="{Binding AddSpecialtyCommand}"
+                                IsEnabled="{Binding SelectedTeacher}"
+                                Padding="18,9"/>
+                    </Grid>
+
+                    <TextBlock Text="تخصص‌های ثبت‌شده"
+                               FontWeight="SemiBold"
+                               Margin="0,8,0,0"/>
+
+                    <ItemsControl ItemsSource="{Binding Specialties}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="#FFE8EAED"
+                                        BorderThickness="0,0,0,1"
+                                        Padding="8">
+                                    <Grid ColumnDefinitions="*,Auto,Auto"
+                                          ColumnSpacing="10">
+                                        <TextBlock Text="{Binding DisplayName}"
+                                                   VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{Binding StatusName}"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="12"/>
+                                        <Button Grid.Column="2"
+                                                Content="غیرفعال‌سازی"
+                                                Padding="10,5"
+                                                Command="{Binding $parent[UserControl].((vm:TeacherTeachingManagementViewModel)DataContext).DeactivateSpecialtyCommand}"
+                                                CommandParameter="{Binding}"
+                                                IsVisible="{Binding IsActive}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="برای تخصیص مضمون به استاد، ابتدا باید تخصص همان مضمون برای استاد ثبت شده باشد."
+                               FontSize="12"
+                               Opacity="0.7"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White"
+                    BorderBrush="#FFE0E4E8"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="18">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="۳. تخصیص مضمون به استاد"
+                               FontSize="18"
+                               FontWeight="Bold"/>
+
+                    <TextBlock Text="نصاب درسی"/>
+                    <ComboBox ItemsSource="{Binding Curricula}"
+                              SelectedItem="{Binding SelectedCurriculum}"
+                              DisplayMemberBinding="{Binding DisplayName}"
+                              PlaceholderText="نصاب درسی را انتخاب کنید"/>
+
+                    <TextBlock Text="شماره صنف"/>
+                    <ComboBox ItemsSource="{Binding GradeNumbers}"
+                              SelectedItem="{Binding SelectedGradeNumber}"/>
+
+                    <TextBlock Text="بخش صنفی"/>
+                    <ComboBox ItemsSource="{Binding Sections}"
+                              SelectedItem="{Binding SelectedSection}"
+                              DisplayMemberBinding="{Binding DisplayName}"
+                              PlaceholderText="بخش صنفی را انتخاب کنید"/>
+
+                    <TextBlock Text="مضمون نصاب"/>
+                    <ComboBox ItemsSource="{Binding GradeSubjects}"
+                              SelectedItem="{Binding SelectedGradeSubject}"
+                              DisplayMemberBinding="{Binding DisplayName}"
+                              PlaceholderText="مضمون را انتخاب کنید"/>
+
+                    <Border Background="#FFF3F6FA"
+                            CornerRadius="8"
+                            Padding="12">
+                        <TextBlock Text="{Binding SelectedGradeSubject.WeeklyHours, StringFormat='ساعات هفتگی مضمون: {0}'}"
+                                   FontWeight="SemiBold"/>
+                    </Border>
+
+                    <Button Content="ثبت تخصیص تدریس"
+                            Command="{Binding AddAssignmentCommand}"
+                            HorizontalAlignment="Stretch"
+                            Padding="14,11"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="White"
+                    BorderBrush="#FFE0E4E8"
+                    BorderThickness="1"
+                    CornerRadius="12"
+                    Padding="18">
+                <StackPanel Spacing="12">
+                    <TextBlock Text="۴. فهرست تخصیص‌های تدریس"
+                               FontSize="18"
+                               FontWeight="Bold"/>
+
+                    <ItemsControl ItemsSource="{Binding Assignments}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="#FFE8EAED"
+                                        BorderThickness="0,0,0,1"
+                                        Padding="10">
+                                    <Grid ColumnDefinitions="*,Auto"
+                                          ColumnSpacing="12">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="{Binding SubjectName}"
+                                                       FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding ClassDisplayName}"
+                                                       FontSize="13"/>
+                                            <TextBlock Text="{Binding TeacherDisplayName}"
+                                                       FontSize="12"
+                                                       Opacity="0.7"/>
+                                            <TextBlock Text="{Binding HoursDisplay}"
+                                                       FontSize="12"/>
+                                        </StackPanel>
+
+                                        <Button Grid.Column="1"
+                                                Content="لغو تخصیص"
+                                                VerticalAlignment="Center"
+                                                Padding="10,7"
+                                                Command="{Binding $parent[UserControl].((vm:TeacherTeachingManagementViewModel)DataContext).DeactivateAssignmentCommand}"
+                                                CommandParameter="{Binding}"
+                                                IsVisible="{Binding IsActive}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="هنوز تخصیصی ثبت نشده است."
+                               IsVisible="{Binding !HasAssignments}"
+                               Opacity="0.65"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="#FFF3F6FA"
+                    CornerRadius="8"
+                    Padding="12">
+                <TextBlock Text="یادآوری: این بخش برای تعیین تخصص و تخصیص مضمون به استاد است. تعیین روزها، ساعت‌های درسی و جلوگیری از تداخل زمانی در مرحله ساخت تقسیم اوقات انجام خواهد شد."
+                           TextWrapping="Wrap"
+                           FontSize="12"/>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
