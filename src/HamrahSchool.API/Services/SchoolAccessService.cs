@@ -73,6 +73,31 @@ public sealed class SchoolAccessService
             cancellationToken);
     }
 
+    public Task<bool> CanManageCurriculumPlansAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
+            schoolId,
+            userId,
+            [RoleNames.SchoolPrincipal],
+            cancellationToken);
+    }
+
+    public Task<bool> CanReviewCurriculumPlansAsync(
+        Guid schoolId,
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        return HasSchoolRoleAsync(
+            schoolId,
+            userId,
+            [RoleNames.EducationSupervisor],
+            cancellationToken,
+            allowSystemAdmin: false);
+    }
+
     public Task<bool> CanViewAcademicCalendarAsync(
         Guid schoolId,
         Guid userId,
@@ -191,7 +216,8 @@ public sealed class SchoolAccessService
         Guid schoolId,
         Guid userId,
         IReadOnlyCollection<string> allowedRoles,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool allowSystemAdmin = true)
     {
         if (schoolId == Guid.Empty || userId == Guid.Empty)
             return false;
@@ -202,7 +228,7 @@ public sealed class SchoolAccessService
             return false;
 
         if (await _userManager.IsInRoleAsync(user, RoleNames.SystemAdmin))
-            return true;
+            return allowSystemAdmin;
 
         return await (
             from membership in _db.SchoolUserMemberships

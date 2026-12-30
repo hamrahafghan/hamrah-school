@@ -1,5 +1,7 @@
+using System.Security.Claims;
 using HamrahSchool.API.Contracts.Subjects;
 using HamrahSchool.API.Services;
+using HamrahSchool.Core.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,10 +13,17 @@ namespace HamrahSchool.API.Controllers;
 public sealed class SubjectsController : ControllerBase
 {
     private readonly CurriculumManagementService _service;
+    private readonly ICurriculumPlanManagementService _plans;
+    private readonly SchoolAccessService _schoolAccess;
 
-    public SubjectsController(CurriculumManagementService service)
+    public SubjectsController(
+        CurriculumManagementService service,
+        ICurriculumPlanManagementService plans,
+        SchoolAccessService schoolAccess)
     {
         _service = service;
+        _plans = plans;
+        _schoolAccess = schoolAccess;
     }
 
     // دریافت فهرست مضامین
@@ -105,68 +114,48 @@ public sealed class SubjectsController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<CurriculumPlanResponse>>>
         GetCurricula(CancellationToken cancellationToken)
     {
-        var result = await _service.GetCurriculaAsync(cancellationToken);
+        var actorId = GetActorId();
+        if (actorId is null)
+            return Unauthorized();
+
+        var schoolIds = await _schoolAccess.GetAccessibleSchoolIdsAsync(
+            actorId.Value, cancellationToken);
+        var result = await _service.GetCurriculaAsync(
+            schoolIds, cancellationToken);
         return Ok(result);
     }
 
-    // ایجاد نصاب درسی جدید
-    [Authorize(Policy = "SystemAdminOnly")]
+    // The unscoped legacy route cannot safely choose a School or AcademicYear.
     [HttpPost("curricula")]
-    public async Task<ActionResult<CurriculumPlanResponse>> CreateCurriculum(
+    public IActionResult CreateCurriculum(
         [FromBody] CreateCurriculumPlanRequest request,
         CancellationToken cancellationToken)
-    {
-        try
+        => Conflict(new
         {
-            var result = await _service.CreateCurriculumAsync(
-                request.Name,
-                request.EffectiveFromAcademicYear,
-                cancellationToken);
+            message = "ایجاد Plan باید از مسیر مدرسه و سال تعلیمی مشخص انجام شود."
+        });
 
-            return Ok(result);
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
-    }
-
-    // فعال‌سازی نصاب و غیرفعال‌سازی نصاب فعال قبلی
-    [Authorize(Policy = "SystemAdminOnly")]
+    // Direct activation bypasses Submit, review authorization and audit reasons.
     [HttpPost("curricula/{curriculumId:guid}/activate")]
-    public async Task<IActionResult> ActivateCurriculum(
+    public IActionResult ActivateCurriculum(
         Guid curriculumId,
         CancellationToken cancellationToken)
-    {
-        try
+        => Conflict(new
         {
-            await _service.ActivateCurriculumAsync(
-                curriculumId,
-                cancellationToken);
-
-            return NoContent();
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
-    }
+            message = "تأیید مستقیم حذف شده است؛ Plan باید Submit و توسط EducationSupervisor بررسی شود."
+        });
 
     // دریافت خلاصه ساعات و اعتبار نصاب برای صنف‌های ۱ تا ۱۲
     [HttpGet("curricula/{curriculumId:guid}/summary")]
-    public async Task<ActionResult<IReadOnlyList<GradeCurriculumSummaryResponse>>>
-        GetCurriculumSummary(
+    public async Task<IActionResult> GetCurriculumSummary(
             Guid curriculumId,
             CancellationToken cancellationToken)
     {
+        var authorization = await EnsurePlanViewAccessAsync(
+            curriculumId, cancellationToken);
+        if (authorization is not null)
+            return authorization;
+
         try
         {
             var result = await _service.GetCurriculumSummaryAsync(
@@ -183,12 +172,16 @@ public sealed class SubjectsController : ControllerBase
 
     // دریافت مضامین و ساعات هفتگی یک صنف در یک نصاب
     [HttpGet("curricula/{curriculumId:guid}/grades/{gradeNumber:int}/subjects")]
-    public async Task<ActionResult<IReadOnlyList<GradeSubjectResponse>>>
-        GetGradeSubjects(
+    public async Task<IActionResult> GetGradeSubjects(
             Guid curriculumId,
             int gradeNumber,
             CancellationToken cancellationToken)
     {
+        var authorization = await EnsurePlanViewAccessAsync(
+            curriculumId, cancellationToken);
+        if (authorization is not null)
+            return authorization;
+
         try
         {
             var result = await _service.GetGradeSubjectsAsync(
@@ -208,70 +201,56 @@ public sealed class SubjectsController : ControllerBase
         }
     }
 
-    // افزودن مضمون به صنف یا تغییر ساعات هفتگی آن
-    [Authorize(Policy = "SystemAdminOnly")]
+    // Mutations use the reason-bearing, school-scoped workflow routes.
     [HttpPut("curricula/{curriculumId:guid}/grades/{gradeNumber:int}/subjects")]
-    public async Task<ActionResult<GradeSubjectResponse>> SetGradeSubject(
+    public IActionResult SetGradeSubject(
         Guid curriculumId,
         int gradeNumber,
         [FromBody] UpdateGradeSubjectRequest request,
         CancellationToken cancellationToken)
-    {
-        try
+        => Conflict(new
         {
-            var result = await _service.SetGradeSubjectAsync(
-                curriculumId,
-                gradeNumber,
-                request.SubjectId,
-                request.WeeklyHours,
-                cancellationToken);
+            message = "برای ثبت تغییر دارای علت، از مسیر مدیریت CurriculumPlan استفاده کنید."
+        });
 
-            return Ok(result);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
-    }
-
-    // غیرفعال‌سازی یک مضمون در یک صنف؛ سابقه آن حفظ می‌شود
-    [Authorize(Policy = "SystemAdminOnly")]
     [HttpPatch("curricula/{curriculumId:guid}/grades/{gradeNumber:int}/subjects/{subjectId:guid}/deactivate")]
-    public async Task<IActionResult> DeactivateGradeSubject(
+    public IActionResult DeactivateGradeSubject(
         Guid curriculumId,
         int gradeNumber,
         Guid subjectId,
         CancellationToken cancellationToken)
-    {
-        try
+        => Conflict(new
         {
-            await _service.DeactivateGradeSubjectAsync(
-                curriculumId,
-                gradeNumber,
-                subjectId,
-                cancellationToken);
+            message = "برای ثبت تغییر دارای علت، از مسیر مدیریت CurriculumPlan استفاده کنید."
+        });
 
-            return NoContent();
-        }
-        catch (KeyNotFoundException ex)
+    private async Task<IActionResult?> EnsurePlanViewAccessAsync(
+        Guid curriculumId,
+        CancellationToken cancellationToken)
+    {
+        var actorId = GetActorId();
+        if (actorId is null)
+            return Unauthorized();
+
+        var plan = await _plans.GetPlanAsync(curriculumId, cancellationToken);
+        if (plan?.SchoolId is not Guid schoolId ||
+            plan.AcademicYearId is null)
         {
-            return NotFound(new { message = ex.Message });
+            return NotFound(new { message = "نصاب موردنظر پیدا نشد." });
         }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return Conflict(new { message = ex.Message });
-        }
+
+        return await _schoolAccess.CanAccessSchoolAsync(
+            schoolId, actorId.Value, cancellationToken)
+            ? null
+            : Forbid();
+    }
+
+    private Guid? GetActorId()
+    {
+        var rawId = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+        return Guid.TryParse(rawId, out var actorId) && actorId != Guid.Empty
+            ? actorId
+            : null;
     }
 }

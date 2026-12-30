@@ -1,4 +1,6 @@
 using HamrahSchool.Core.Entities;
+using HamrahSchool.Core.Enums;
+using HamrahSchool.Core.ValueObjects;
 using HamrahSchool.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +46,9 @@ public class SchoolDbContext
 
     public DbSet<CurriculumPlan> CurriculumPlans
         => Set<CurriculumPlan>();
+
+    public DbSet<CurriculumPlanAuditEvent> CurriculumPlanAuditEvents
+        => Set<CurriculumPlanAuditEvent>();
 
     public DbSet<Subject> Subjects
         => Set<Subject>();
@@ -892,7 +897,21 @@ public class SchoolDbContext
 
         modelBuilder.Entity<CurriculumPlan>(entity =>
         {
-            entity.ToTable("CurriculumPlans");
+            entity.ToTable("CurriculumPlans", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_CurriculumPlans_Status",
+                    "\"Status\" BETWEEN 0 AND 4");
+                table.HasCheckConstraint(
+                    "CK_CurriculumPlans_ScopeVersion",
+                    "(\"SchoolId\" IS NULL AND \"AcademicYearId\" IS NULL AND \"VersionNumber\" IS NULL) OR (\"SchoolId\" IS NOT NULL AND \"AcademicYearId\" IS NOT NULL AND \"VersionNumber\" IS NOT NULL AND \"VersionNumber\" >= 1)");
+                table.HasCheckConstraint(
+                    "CK_CurriculumPlans_StatusFields",
+                    "(\"Status\" = 0 OR (\"SchoolId\" IS NOT NULL AND \"AcademicYearId\" IS NOT NULL AND \"VersionNumber\" >= 1 AND \"SubmittedAtUtc\" IS NOT NULL)) AND (\"Status\" NOT IN (2, 4) OR \"ApprovedAtUtc\" IS NOT NULL) AND (\"Status\" = 3 OR \"RejectedAtUtc\" IS NULL) AND (\"Status\" <> 3 OR \"RejectedAtUtc\" IS NOT NULL) AND (\"Status\" = 4 OR (\"SupersededAtUtc\" IS NULL AND \"SupersededByPlanId\" IS NULL)) AND (\"Status\" <> 4 OR (\"SupersededAtUtc\" IS NOT NULL AND \"SupersededByPlanId\" IS NOT NULL)) AND (\"Status\" IN (2, 4) OR \"ApprovedAtUtc\" IS NULL)");
+                table.HasCheckConstraint(
+                    "CK_CurriculumPlans_Lineage",
+                    "(\"PreviousVersionPlanId\" IS NULL OR \"PreviousVersionPlanId\" <> \"Id\") AND (\"CopiedFromPlanId\" IS NULL OR \"CopiedFromPlanId\" <> \"Id\") AND (\"SupersededByPlanId\" IS NULL OR \"SupersededByPlanId\" <> \"Id\") AND (\"PreviousVersionPlanId\" IS NULL OR \"CopiedFromPlanId\" IS NULL) AND (\"SchoolId\" IS NULL OR ((\"PreviousVersionPlanId\" IS NULL AND \"VersionNumber\" = 1) OR (\"PreviousVersionPlanId\" IS NOT NULL AND \"VersionNumber\" >= 2)) )");
+            });
 
             entity.HasKey(c => c.Id);
 
@@ -907,16 +926,128 @@ public class SchoolDbContext
             entity.Property(c => c.CreatedAtUtc)
                 .IsRequired();
 
-            entity.Property(c => c.IsActive)
-                .IsRequired();
+            entity.Ignore(c => c.IsActive);
+            entity.Ignore(c => c.IsApproved);
 
-            entity.Property(c => c.IsApproved)
-                .HasDefaultValue(false)
-                .IsRequired();
+            entity.Property(c => c.Status)
+                .IsRequired()
+                .HasDefaultValue(CurriculumPlanStatus.Draft);
 
-            entity.HasIndex(c => c.EffectiveFromAcademicYear)
+            entity.Property(c => c.SchoolId)
+                .IsRequired(false);
+
+            entity.Property(c => c.AcademicYearId)
+                .IsRequired(false);
+
+            entity.Property(c => c.VersionNumber)
+                .IsRequired(false);
+
+            entity.HasOne<School>()
+                .WithMany()
+                .HasForeignKey(c => c.SchoolId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<AcademicYear>()
+                .WithMany()
+                .HasForeignKey(c => new { c.SchoolId, c.AcademicYearId })
+                .HasPrincipalKey(a => new { a.SchoolId, a.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<CurriculumPlan>()
+                .WithMany()
+                .HasForeignKey(c => c.PreviousVersionPlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<CurriculumPlan>()
+                .WithMany()
+                .HasForeignKey(c => c.CopiedFromPlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<CurriculumPlan>()
+                .WithMany()
+                .HasForeignKey(c => c.SupersededByPlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(c => new
+                {
+                    c.SchoolId,
+                    c.AcademicYearId,
+                    c.VersionNumber
+                })
                 .IsUnique()
-                .HasFilter("\"IsApproved\" = 1");
+                .HasDatabaseName("UX_CurriculumPlans_School_Year_Version");
+
+            entity.HasIndex(c => new
+                {
+                    c.SchoolId,
+                    c.AcademicYearId
+                })
+                .IsUnique()
+                .HasDatabaseName("UX_CurriculumPlans_OneApprovedPerSchoolYear")
+                .HasFilter(
+                    "\"Status\" = 2 AND \"SchoolId\" IS NOT NULL AND \"AcademicYearId\" IS NOT NULL");
+        });
+
+        modelBuilder.Entity<CurriculumPlanAuditEvent>(entity =>
+        {
+            entity.ToTable("CurriculumPlanAuditEvents", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_CurriculumPlanAuditEvents_EventType",
+                    "\"EventType\" BETWEEN 0 AND 6");
+                table.HasCheckConstraint(
+                    "CK_CurriculumPlanAuditEvents_Status",
+                    "(\"FromStatus\" IS NULL OR \"FromStatus\" BETWEEN 0 AND 4) AND \"ToStatus\" BETWEEN 0 AND 4");
+                table.HasCheckConstraint(
+                    "CK_CurriculumPlanAuditEvents_Reason",
+                    "length(trim(\"Reason\")) > 0");
+            });
+
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.EventType)
+                .IsRequired();
+
+            entity.Property(e => e.ToStatus)
+                .IsRequired();
+
+            entity.Property(e => e.ActorId)
+                .IsRequired();
+
+            entity.Property(e => e.OccurredAtUtc)
+                .IsRequired();
+
+            entity.Property(e => e.Reason)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(e => e.BeforeHash)
+                .HasMaxLength(64);
+
+            entity.Property(e => e.AfterHash)
+                .HasMaxLength(64);
+
+            entity.HasOne<CurriculumPlan>()
+                .WithMany()
+                .HasForeignKey(e => e.PlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<School>()
+                .WithMany()
+                .HasForeignKey(e => e.SchoolId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne<AcademicYear>()
+                .WithMany()
+                .HasForeignKey(e => new { e.SchoolId, e.AcademicYearId })
+                .HasPrincipalKey(a => new { a.SchoolId, a.Id })
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(e => new { e.PlanId, e.OccurredAtUtc })
+                .HasDatabaseName("IX_CurriculumPlanAuditEvents_Plan_Occurred");
+
+            entity.HasIndex(e => e.CorrelationId)
+                .HasDatabaseName("IX_CurriculumPlanAuditEvents_Correlation");
         });
 
         // =====================================================
@@ -950,7 +1081,15 @@ public class SchoolDbContext
 
         modelBuilder.Entity<GradeSubject>(entity =>
         {
-            entity.ToTable("GradeSubjects");
+            entity.ToTable("GradeSubjects", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_GradeSubjects_GradeNumber",
+                    "\"GradeNumber\" BETWEEN 1 AND 12");
+                table.HasCheckConstraint(
+                    "CK_GradeSubjects_WeeklyHours",
+                    "\"WeeklyHours\" BETWEEN 1 AND 40");
+            });
 
             entity.HasKey(gs => gs.Id);
 
@@ -989,7 +1128,12 @@ public class SchoolDbContext
 
         modelBuilder.Entity<AcademicYear>(entity =>
         {
-            entity.ToTable("AcademicYears");
+            entity.ToTable("AcademicYears", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_AcademicYears_Status",
+                    "\"Status\" BETWEEN 1 AND 4");
+            });
 
             entity.HasKey(a => a.Id);
 
@@ -1116,10 +1260,18 @@ public class SchoolDbContext
                 .HasForeignKey(c => c.AcademicYearId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            entity.HasOne<CurriculumPlan>()
+                .WithMany()
+                .HasForeignKey(c => c.CurriculumPlanId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             entity.HasOne<Grade>()
                 .WithMany()
                 .HasForeignKey(c => c.GradeId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(c => c.CurriculumPlanId)
+                .HasDatabaseName("IX_ClassSections_CurriculumPlanId");
 
             entity.HasIndex(c => new
             {

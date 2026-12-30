@@ -6,4 +6,10 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="HamrahSchool.Tests" />
+    <EmbeddedResource Include="ValueObjects/Unicode151CanonicalData.txt"
+                      LogicalName="HamrahSchool.Core.ValueObjects.Unicode151CanonicalData.txt" />
+  </ItemGroup>
+
 </Project>

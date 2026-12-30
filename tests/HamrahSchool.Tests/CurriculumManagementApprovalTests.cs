@@ -1,146 +1,110 @@
-using HamrahSchool.API.Services;
 using HamrahSchool.Core.Entities;
+using HamrahSchool.Core.Enums;
+using HamrahSchool.Core.ValueObjects;
 using HamrahSchool.Infrastructure.Data;
+using HamrahSchool.Infrastructure.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using System.Diagnostics;
 
 namespace HamrahSchool.Tests;
 
 public sealed class CurriculumManagementApprovalTests
 {
     [Fact]
-    public async Task ConcurrentApprovalRequests_ApproveExactlyOnePlanPerYear()
-    {
-        var databaseName = $"CurriculumRace-{Guid.NewGuid():N}";
-        await using var keeperConnection = OpenConnection(databaseName);
-        await using (var seedDb = CreateContext(OpenConnection(databaseName)))
-        {
-            await seedDb.Database.EnsureCreatedAsync();
-            var first = await SeedCompleteDraftAsync(seedDb, "۱۴۰۵", "همزمان الف");
-            var second = await SeedCompleteDraftAsync(seedDb, "۱۴۰۵", "همزمان ب");
-            var otherYear = await SeedCompleteDraftAsync(seedDb, "۱۴۰۶", "سال مستقل");
-            var otherYearService = new CurriculumManagementService(seedDb);
-            await otherYearService.ActivateCurriculumAsync(otherYear.Id, default);
-
-            var firstId = first.Id;
-            var secondId = second.Id;
-            var otherYearId = otherYear.Id;
-            var startGate = new Barrier(2);
-
-            async Task<Exception?> ActivateAsync(Guid id)
-            {
-                await using var connection = OpenConnection(databaseName);
-                await using var db = CreateContext(connection);
-                var service = new CurriculumManagementService(db);
-                return await Task.Run(async () =>
-                {
-                    startGate.SignalAndWait();
-                    try
-                    {
-                        await service.ActivateCurriculumAsync(id, default);
-                        return null;
-                    }
-                    catch (Exception exception)
-                    {
-                        return exception;
-                    }
-                });
-            }
-
-            var timer = Stopwatch.StartNew();
-            var results = await Task.WhenAll(ActivateAsync(firstId), ActivateAsync(secondId));
-            timer.Stop();
-
-            Assert.Equal(1, results.Count(x => x is null));
-            Assert.Equal(1, results.Count(x => x is not null));
-            Assert.All(results.Where(x => x is not null), exception =>
-                Assert.True(exception is InvalidOperationException or SqliteException));
-
-            await using var verifyConnection = OpenConnection(databaseName);
-            await using var verifyDb = CreateContext(verifyConnection);
-            Assert.Equal(1, await verifyDb.CurriculumPlans.CountAsync(
-                x => x.EffectiveFromAcademicYear == "۱۴۰۵" && x.IsApproved));
-            Assert.True(await verifyDb.CurriculumPlans.AnyAsync(
-                x => x.Id == otherYearId && x.IsApproved && x.IsActive));
-            Assert.True(timer.Elapsed >= TimeSpan.Zero);
-        }
-    }
-
-    [Fact]
-    public async Task Approval_IsOnePerYearAcrossLifetime_AndIndependentAcrossYears()
+    public async Task ApprovalWorkflow_RevisesApprovedPlanAndAllowsIndependentAcademicYear()
     {
         await using var connection = OpenConnection();
         await using var db = CreateContext(connection);
         await db.Database.EnsureCreatedAsync();
-        var service = new CurriculumManagementService(db);
-        var first = await SeedCompleteDraftAsync(db, "۱۴۰۵", "اول");
-        var second = await SeedCompleteDraftAsync(db, "۱۴۰۵", "دوم");
-        var nextYear = await SeedCompleteDraftAsync(db, "۱۴۰۶", "سال بعد");
-
-        await service.ActivateCurriculumAsync(first.Id, default);
-        Assert.True((await db.CurriculumPlans.SingleAsync(x => x.Id == first.Id)).IsApproved);
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => service.ActivateCurriculumAsync(second.Id, default));
-        Assert.True((await db.CurriculumPlans.SingleAsync(x => x.Id == first.Id)).IsApproved);
-
-        var approvedFirst = await db.CurriculumPlans.SingleAsync(x => x.Id == first.Id);
-        approvedFirst.Deactivate();
-        await db.SaveChangesAsync();
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => service.ActivateCurriculumAsync(second.Id, default));
-        Assert.False((await db.CurriculumPlans.SingleAsync(x => x.Id == first.Id)).IsActive);
-
-        await service.ActivateCurriculumAsync(nextYear.Id, default);
-        Assert.True((await db.CurriculumPlans.SingleAsync(x => x.Id == first.Id)).IsApproved);
-        Assert.False((await db.CurriculumPlans.SingleAsync(x => x.Id == first.Id)).IsActive);
-        Assert.True((await db.CurriculumPlans.SingleAsync(x => x.Id == nextYear.Id)).IsApproved);
-    }
-
-    [Fact]
-    public async Task DraftsRemainEditable_AndApprovedCurriculumIsLocked()
-    {
-        await using var connection = OpenConnection();
-        await using var db = CreateContext(connection);
-        await db.Database.EnsureCreatedAsync();
-        var service = new CurriculumManagementService(db);
-        var first = new CurriculumPlan("پیش‌نویس اول", "۱۴۰۵");
-        var second = new CurriculumPlan("پیش‌نویس دوم", "۱۴۰۵");
+        var school = new School("مکتب آزمایشی تأیید نصاب");
+        var firstYear = CreateYear(school.Id, "۱۴۰۵", 2026, active: true);
+        var nextYear = CreateYear(school.Id, "۱۴۰۶", 2027);
         var subject = new Subject("CURR-TEST", "مضمون آزمایشی");
-        db.AddRange(first, second, subject);
+        db.AddRange(school, firstYear, nextYear, subject);
         await db.SaveChangesAsync();
 
-        await service.SetGradeSubjectAsync(first.Id, 1, subject.Id, 5, default);
-        await service.SetGradeSubjectAsync(second.Id, 1, subject.Id, 6, default);
-        Assert.Equal(2, await db.CurriculumPlans.CountAsync(x => x.EffectiveFromAcademicYear == "۱۴۰۵"));
+        var service = new CurriculumPlanManagementService(db);
+        var principalId = Guid.NewGuid();
+        var first = await service.CreateDraftAsync(
+            school.Id,
+            firstYear.Id,
+            "نصاب سال نخست",
+            Context(principalId, "ایجاد پیش‌نویس"),
+            default);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CreateDraftAsync(
+                school.Id,
+                firstYear.Id,
+                "پیش‌نویس مستقل دیگر",
+                Context(principalId, "تلاش برای تکرار"),
+                default));
 
-        var complete = await SeedCompleteDraftAsync(db, "۱۴۰۶", "تأییدشده");
-        await service.ActivateCurriculumAsync(complete.Id, default);
-        var subjectId = await db.Subjects.Select(x => x.Id).FirstAsync();
+        await service.SetGradeSubjectAsync(
+            first.Id, 1, subject.Id, 5, Context(principalId, "افزودن مضمون"), default);
+        await service.SubmitAsync(
+            first.Id, Context(principalId, "ارسال برای بررسی"), default);
+        await service.ApproveAsync(
+            first.Id, Context(Guid.NewGuid(), "تأیید نسخه نخست"), default);
+
+        var revision = await service.CreateRevisionAsync(
+            first.Id,
+            "نصاب اصلاحی",
+            Context(principalId, "ایجاد نسخه اصلاحی"),
+            default);
+        await service.SetGradeSubjectAsync(
+            revision.Id, 1, subject.Id, 6, Context(principalId, "اصلاح ساعات"), default);
+        await service.SubmitAsync(
+            revision.Id, Context(principalId, "ارسال نسخه اصلاحی"), default);
+        await service.ApproveAsync(
+            revision.Id, Context(Guid.NewGuid(), "تأیید نسخه اصلاحی"), default);
+
+        var nextYearPlan = await service.CreateDraftAsync(
+            school.Id,
+            nextYear.Id,
+            "نصاب مستقل سال بعد",
+            Context(principalId, "ایجاد برای سال بعد"),
+            default);
+        var versions = await service.GetVersionHistoryAsync(revision.Id, default);
+        Assert.Equal(2, versions.Count);
+        Assert.Equal(1, versions.Count(plan =>
+            plan.Status == CurriculumPlanStatus.Approved));
+        Assert.Equal(CurriculumPlanStatus.Superseded,
+            versions.Single(plan => plan.Id == first.Id).Status);
+        Assert.Equal(CurriculumPlanStatus.Approved,
+            versions.Single(plan => plan.Id == revision.Id).Status);
+        Assert.Equal(CurriculumPlanStatus.Draft,
+            (await service.GetPlanAsync(nextYearPlan.Id, default))!.Status);
+
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => service.SetGradeSubjectAsync(complete.Id, 1, subjectId, 5, default));
+            () => service.SetGradeSubjectAsync(
+                revision.Id,
+                1,
+                subject.Id,
+                5,
+                Context(principalId, "ویرایش نسخه تأییدشده"),
+                default));
     }
 
-    private static async Task<CurriculumPlan> SeedCompleteDraftAsync(
-        SchoolDbContext db, string year, string suffix)
+    private static AcademicYear CreateYear(
+        Guid schoolId,
+        string name,
+        int startYear,
+        bool active = false)
     {
-        var plan = new CurriculumPlan($"نصاب {suffix}", year);
-        var subjects = Enumerable.Range(1, 12)
-            .Select(i => new Subject($"{Guid.NewGuid():N}"[..20], $"مضمون {suffix} {i}"))
-            .ToList();
-        db.CurriculumPlans.Add(plan);
-        db.Subjects.AddRange(subjects);
-        await db.SaveChangesAsync();
-
-        for (var grade = 1; grade <= 12; grade++)
-        {
-            var hours = grade <= 3 ? 24 : grade <= 6 ? 30 : 36;
-            db.GradeSubjects.Add(new GradeSubject(
-                plan.Id, subjects[grade - 1].Id, grade, hours));
-        }
-        await db.SaveChangesAsync();
-        return plan;
+        var year = new AcademicYear(
+            schoolId,
+            name,
+            new DateOnly(startYear, 3, 21),
+            new DateOnly(startYear + 1, 3, 20));
+        if (active)
+            year.Activate();
+        return year;
     }
+
+    private static CurriculumPlanTransitionContext Context(
+        Guid actorId,
+        string reason)
+        => new(actorId, DateTime.UtcNow, reason, Guid.NewGuid());
 
     private static SqliteConnection OpenConnection(string? databaseName = null)
     {

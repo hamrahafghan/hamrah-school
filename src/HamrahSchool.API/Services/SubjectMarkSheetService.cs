@@ -98,9 +98,9 @@ public class SubjectMarkSheetService
                 cancellationToken);
 
         if (curriculumPlan == null ||
-            !curriculumPlan.IsActive ||
-            !curriculumPlan.IsApproved ||
-            curriculumPlan.EffectiveFromAcademicYear != academicYear.Name)
+            curriculumPlan.SchoolId != academicYear.SchoolId ||
+            curriculumPlan.AcademicYearId != academicYear.Id ||
+            curriculumPlan.Status != CurriculumPlanStatus.Approved)
             throw new InvalidOperationException(
                 "نصاب تأییدشده و مؤثر برای این سال تعلیمی پیدا نشد.");
 

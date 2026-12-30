@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using HamrahSchool.API.Contracts.Teachers;
 using HamrahSchool.Core.Entities;
 using HamrahSchool.Core.Enums;
 
@@ -286,9 +288,10 @@ public class TeacherTests
     }
 
     [Theory]
+    [InlineData(3)]
     [InlineData(24)]
-    [InlineData(27)]
     [InlineData(30)]
+    [InlineData(36)]
     public void SetWeeklyTeachingHours_WithValidValue_ShouldSucceed(int hours)
     {
         var teacher = CreateTeacher();
@@ -299,15 +302,80 @@ public class TeacherTests
     }
 
     [Theory]
-    [InlineData(23)]
-    [InlineData(31)]
-    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(2)]
+    [InlineData(37)]
+    [InlineData(40)]
     public void SetWeeklyTeachingHours_WithInvalidValue_ShouldThrowException(int hours)
     {
         var teacher = CreateTeacher();
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             teacher.SetWeeklyTeachingHours(hours));
+    }
+
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    [InlineData(24, true)]
+    [InlineData(30, true)]
+    [InlineData(36, true)]
+    [InlineData(37, false)]
+    [InlineData(40, false)]
+    public void TeacherCapacityApiValidation_ShouldMatchDomain(
+        int hours,
+        bool expectedValid)
+    {
+        var teacher = CreateTeacher();
+        var domainValid = true;
+
+        try
+        {
+            teacher.SetWeeklyTeachingHours(hours);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            domainValid = false;
+        }
+
+        var createRequest = new CreateTeacherRequest(
+            "احمد",
+            "احمدی",
+            "محمد",
+            null,
+            TeacherGender.Male,
+            null,
+            null,
+            null,
+            null,
+            null,
+            hours);
+        var updateRequest = new UpdateTeacherRequest(
+            "احمد",
+            "احمدی",
+            "محمد",
+            null,
+            TeacherGender.Male,
+            null,
+            null,
+            null,
+            null,
+            null,
+            hours);
+
+        Assert.Equal(expectedValid, domainValid);
+        Assert.Equal(expectedValid, IsApiRequestValid(createRequest));
+        Assert.Equal(expectedValid, IsApiRequestValid(updateRequest));
+    }
+
+    private static bool IsApiRequestValid(object request)
+    {
+        return Validator.TryValidateObject(
+            request,
+            new ValidationContext(request),
+            new List<ValidationResult>(),
+            validateAllProperties: true);
     }
 
     [Fact]

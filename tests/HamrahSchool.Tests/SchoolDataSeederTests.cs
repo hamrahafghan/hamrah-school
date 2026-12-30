@@ -8,7 +8,7 @@ namespace HamrahSchool.Tests;
 public sealed class SchoolDataSeederTests
 {
     [Fact]
-    public async Task SeedAsync_CreatesUnapprovedCurriculumAndKeepsItUnapprovedOnRerun()
+    public async Task SeedAsync_DoesNotCreateCurriculumPlansWithoutAnActor()
     {
         await using var connection = new SqliteConnection(
             $"Data Source=SchoolSeeder-{Guid.NewGuid():N};Mode=Memory;Cache=Shared");
@@ -24,21 +24,12 @@ public sealed class SchoolDataSeederTests
 
         await SchoolDataSeeder.SeedAsync(db);
 
-        var curriculum = await db.CurriculumPlans.SingleAsync();
-        Assert.False(curriculum.IsApproved);
-        Assert.Equal("۱۴۰۵", curriculum.EffectiveFromAcademicYear);
-
-        var gradeSubjects = await db.GradeSubjects
-            .Where(x => x.CurriculumPlanId == curriculum.Id)
-            .ToListAsync();
-        Assert.NotEmpty(gradeSubjects);
-        Assert.Contains(gradeSubjects, x => x.GradeNumber == 1 && x.WeeklyHours == 6);
-        Assert.Contains(gradeSubjects, x => x.GradeNumber == 12 && x.WeeklyHours == 6);
+        Assert.Empty(await db.CurriculumPlans.ToListAsync());
+        Assert.Empty(await db.GradeSubjects.ToListAsync());
 
         await SchoolDataSeeder.SeedAsync(db);
 
-        Assert.False((await db.CurriculumPlans.SingleAsync()).IsApproved);
-        Assert.Equal(gradeSubjects.Count, await db.GradeSubjects
-            .CountAsync(x => x.CurriculumPlanId == curriculum.Id));
+        Assert.Empty(await db.CurriculumPlans.ToListAsync());
+        Assert.Empty(await db.GradeSubjects.ToListAsync());
     }
 }

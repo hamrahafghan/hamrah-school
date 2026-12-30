@@ -14,16 +14,13 @@ namespace HamrahSchool.API.Controllers;
 public class AcademicYearsController : ControllerBase
 {
     private readonly SchoolDbContext _dbContext;
-    private readonly CurriculumManagementService _curriculumService;
     private readonly SchoolAccessService _schoolAccessService;
 
     public AcademicYearsController(
         SchoolDbContext dbContext,
-        CurriculumManagementService curriculumService,
         SchoolAccessService schoolAccessService)
     {
         _dbContext = dbContext;
-        _curriculumService = curriculumService;
         _schoolAccessService = schoolAccessService;
     }
 
@@ -237,11 +234,6 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
         {
             _dbContext.AcademicYears.Add(academicYear);
             await _dbContext.SaveChangesAsync(cancellationToken);
-
-            // ایجاد خودکار پیش‌نویس مستقل نصاب برای سال تعلیمی جدید
-            await _curriculumService.CreateDraftForAcademicYearAsync(
-                name,
-                cancellationToken);
 
             await transaction.CommitAsync(cancellationToken);
         }
@@ -471,11 +463,10 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
         if (!await HasAccessAsync(schoolId, manage: true, cancellationToken))
             return Forbid();
 
-        return await ChangeStatusAsync(
+        return await CloseAsync(
             schoolId,
             id,
             request,
-            AcademicYearStatus.Closed,
             cancellationToken);
     }
 
@@ -491,39 +482,18 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
         if (!await HasAccessAsync(schoolId, manage: true, cancellationToken))
             return Forbid();
 
-        return await ChangeStatusAsync(
+        return await CloseAsync(
             schoolId,
             id,
             request,
-            AcademicYearStatus.Closed,
-            cancellationToken);
-    }
-
-    // بازگشایی سال تعلیمی بسته‌شده
-    [HttpPatch("{id:guid}/reopen")]
-    public async Task<IActionResult> Reopen(
-        Guid schoolId,
-        Guid id,
-        ChangeAcademicYearStatusRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!await HasAccessAsync(schoolId, manage: true, cancellationToken))
-            return Forbid();
-
-        return await ChangeStatusAsync(
-            schoolId,
-            id,
-            request,
-            AcademicYearStatus.Active,
             cancellationToken);
     }
 
     // انجام تغییر وضعیت همراه با ثبت تاریخچه
-    private async Task<IActionResult> ChangeStatusAsync(
+    private async Task<IActionResult> CloseAsync(
         Guid schoolId,
         Guid id,
         ChangeAcademicYearStatusRequest request,
-        AcademicYearStatus targetStatus,
         CancellationToken cancellationToken)
     {
         var academicYear = await FindAcademicYearAsync(
@@ -555,18 +525,15 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
             });
         }
 
-        // اگر وضعیت از قبل همان وضعیت باشد، تاریخچه تکراری ثبت نمی‌شود.
-        if (academicYear.Status == targetStatus)
+        if (academicYear.Status == AcademicYearStatus.Closed)
         {
             return BadRequest(new
             {
-                message = "سال تعلیمی از قبل در همین وضعیت قرار دارد."
+                message = "سال تعلیمی از قبل بسته شده است."
             });
         }
 
-        // فقط وضعیت‌های مجاز در این عملیات پذیرفته می‌شوند.
-        if (targetStatus == AcademicYearStatus.Closed &&
-            academicYear.Status != AcademicYearStatus.Active)
+        if (academicYear.Status != AcademicYearStatus.Active)
         {
             return BadRequest(new
             {
@@ -574,51 +541,16 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
             });
         }
 
-        if (targetStatus == AcademicYearStatus.Active &&
-            academicYear.Status != AcademicYearStatus.Closed)
-        {
-            return BadRequest(new
-            {
-                message = "فقط سال تعلیمی بسته‌شده از این مسیر قابل بازگشایی است."
-            });
-        }
-
-        // بازگشایی نیز نباید باعث فعال‌بودن دو سال در یک مکتب شود.
-               if (targetStatus == AcademicYearStatus.Active)
-        {
-            var anotherActiveYearExists = await _dbContext.AcademicYears
-                .AnyAsync(
-                    a => a.SchoolId == schoolId &&
-                         a.Status == AcademicYearStatus.Active &&
-                         a.Id != academicYear.Id,
-                    cancellationToken);
-
-            if (anotherActiveYearExists)
-            {
-                return Conflict(new
-                {
-                    message = "برای بازگشایی این سال، ابتدا باید سال تعلیمی فعال دیگر بسته یا جایگزین شود."
-                });
-            }
-        }
-
         var previousStatus = academicYear.Status;
 
         try
         {
-            if (targetStatus == AcademicYearStatus.Closed)
-            {
-                academicYear.Close();
-            }
-            else if (targetStatus == AcademicYearStatus.Active)
-            {
-                academicYear.Reopen();
-            }
+            academicYear.Close();
 
             var history = new AcademicYearStatusHistory(
                 academicYear.Id,
                 previousStatus,
-                targetStatus,
+                academicYear.Status,
                 request.Reason.Trim());
 
             _dbContext.AcademicYearStatusHistories.Add(history);
@@ -627,9 +559,7 @@ public async Task<ActionResult<IReadOnlyList<AcademicYearStatusHistoryResponse>>
 
             return Ok(new
             {
-                message = targetStatus == AcademicYearStatus.Closed
-                    ? "سال تعلیمی با موفقیت بسته شد."
-                    : "سال تعلیمی با موفقیت بازگشایی شد.",
+                message = "سال تعلیمی با موفقیت بسته شد.",
                 academicYear.Id,
                 academicYear.Name,
                 academicYear.Status,

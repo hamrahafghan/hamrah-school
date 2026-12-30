@@ -68,10 +68,11 @@ public class Teacher
 
     public void SetWeeklyTeachingHours(int hours)
     {
-        if (hours is < 24 or > 30)
+        // Timetable interprets each unit as one 45-minute lesson session.
+        if (hours is < 3 or > 36)
             throw new ArgumentOutOfRangeException(
                 nameof(hours),
-                "ساعات تدریس هفتگی استاد باید بین ۲۴ تا ۳۰ ساعت باشد.");
+                "ظرفیت تدریس هفتگی استاد باید بین ۳ تا ۳۶ جلسه ۴۵ دقیقه‌ای باشد.");
 
         WeeklyTeachingHours = hours;
     }

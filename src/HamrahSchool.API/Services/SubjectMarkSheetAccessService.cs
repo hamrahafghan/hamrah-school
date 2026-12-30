@@ -1,4 +1,5 @@
 using HamrahSchool.Core.Entities;
+using HamrahSchool.Core.Enums;
 using HamrahSchool.Infrastructure.Data;
 using HamrahSchool.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -247,12 +248,12 @@ public sealed class SubjectMarkSheetAccessService
                 on gradeSubject.SubjectId equals subject.Id
             where gradeSubject.Id == gradeSubjectId &&
                   gradeSubject.GradeNumber == sectionGradeNumber.Value &&
-                  curriculum.EffectiveFromAcademicYear == year.Name
+                  curriculum.SchoolId == year.SchoolId &&
+                  curriculum.AcademicYearId == year.Id
             select new
             {
                 GradeSubjectIsActive = gradeSubject.IsActive,
-                CurriculumIsActive = curriculum.IsActive,
-                curriculum.IsApproved,
+                CurriculumStatus = curriculum.Status,
                 SubjectIsActive = subject.IsActive
             }
         ).FirstOrDefaultAsync(cancellationToken);
@@ -260,8 +261,7 @@ public sealed class SubjectMarkSheetAccessService
         if (subjectContext is null ||
             (requireActiveCurriculum &&
              (!subjectContext.GradeSubjectIsActive ||
-              !subjectContext.CurriculumIsActive ||
-              !subjectContext.IsApproved ||
+              subjectContext.CurriculumStatus != CurriculumPlanStatus.Approved ||
               !subjectContext.SubjectIsActive)))
         {
             return null;

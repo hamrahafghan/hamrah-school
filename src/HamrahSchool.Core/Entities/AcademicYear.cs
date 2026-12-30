@@ -160,6 +160,8 @@ public sealed class AcademicYear
         DateOnly conditionalExamEndDate,
         DateOnly closureDate)
     {
+        EnsureNotClosed();
+
         ValidateCalendarDates(
             startDate,
             teachingEndDate,
@@ -192,6 +194,8 @@ public sealed class AcademicYear
         DateOnly startDate,
         DateOnly endDate)
     {
+        EnsureNotClosed();
+
         if (startDate == default || endDate == default)
             throw new ArgumentException(
                 "تاریخ شروع و ختم سال تعلیمی الزامی است.");
@@ -241,26 +245,15 @@ public sealed class AcademicYear
         Status = AcademicYearStatus.Closed;
     }
 
-// بستن سال تعلیمی که پیش از فعال‌شدن، تاریخ آن سپری شده است
-public void Expire()
-{
-    if (Status != AcademicYearStatus.Upcoming)
-        throw new InvalidOperationException(
-            "فقط سال تعلیمی در انتظار قابل منقضی‌شدن است.");
-
-    Status = AcademicYearStatus.Closed;
-}
-
-    // بازگشایی سال تعلیمی بسته‌شده
-    public void Reopen()
+    // بستن سال تعلیمی که پیش از فعال‌شدن، تاریخ آن سپری شده است
+    public void Expire()
     {
-        if (Status != AcademicYearStatus.Closed)
+        if (Status != AcademicYearStatus.Upcoming)
             throw new InvalidOperationException(
-                "فقط سال تعلیمی بسته‌شده قابل بازگشایی است.");
+                "فقط سال تعلیمی در انتظار قابل منقضی‌شدن است.");
 
-        Status = AcademicYearStatus.Active;
+        Status = AcademicYearStatus.Closed;
     }
-
 
     // بررسی قرارداشتن یک تاریخ در محدوده سال تعلیمی
     public bool ContainsDate(DateOnly date)
@@ -269,6 +262,12 @@ public void Expire()
                date <= ClosureDate;
     }
 
+    private void EnsureNotClosed()
+    {
+        if (Status == AcademicYearStatus.Closed)
+            throw new InvalidOperationException(
+                "سال تعلیمی بسته‌شده دائمی است و قابل تغییر نیست.");
+    }
 
     // اعتبارسنجی تاریخ‌های تقویم تعلیمی
     private static void ValidateCalendarDates(

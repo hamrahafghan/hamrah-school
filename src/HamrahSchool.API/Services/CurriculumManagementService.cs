@@ -1,6 +1,6 @@
-using System.Data;
 using HamrahSchool.API.Contracts.Subjects;
 using HamrahSchool.Core.Entities;
+using HamrahSchool.Core.Enums;
 using HamrahSchool.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -84,214 +84,32 @@ public sealed class CurriculumManagementService
     }
 
     public async Task<IReadOnlyList<CurriculumPlanResponse>> GetCurriculaAsync(
+        IReadOnlyCollection<Guid> schoolIds,
         CancellationToken cancellationToken)
     {
+        var scopedSchoolIds = schoolIds
+            .Where(id => id != Guid.Empty)
+            .Distinct()
+            .ToArray();
+        if (scopedSchoolIds.Length == 0)
+            return [];
+
         return await _db.CurriculumPlans
             .AsNoTracking()
+            .Where(c =>
+                c.SchoolId.HasValue &&
+                scopedSchoolIds.Contains(c.SchoolId.Value))
             .OrderByDescending(c => c.EffectiveFromAcademicYear)
+            .ThenByDescending(c => c.VersionNumber)
             .Select(c => new CurriculumPlanResponse(
                 c.Id,
                 c.Name,
                 c.EffectiveFromAcademicYear,
-                c.IsActive,
-                c.IsApproved,
+                c.Status == CurriculumPlanStatus.Approved,
+                c.Status == CurriculumPlanStatus.Approved,
                 c.CreatedAtUtc,
                 _db.GradeSubjects.Count(gs => gs.CurriculumPlanId == c.Id)))
             .ToListAsync(cancellationToken);
-    }
-
-    public async Task<CurriculumPlanResponse> CreateCurriculumAsync(
-        string name,
-        string effectiveFromAcademicYear,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("نام نصاب درسی الزامی است.");
-
-        if (string.IsNullOrWhiteSpace(effectiveFromAcademicYear))
-            throw new ArgumentException("سال تعلیمی الزامی است.");
-
-        var year = effectiveFromAcademicYear.Trim();
-
-        if (await _db.CurriculumPlans.AnyAsync(
-                c => c.EffectiveFromAcademicYear == year,
-                cancellationToken))
-            throw new InvalidOperationException(
-                "برای این سال تعلیمی قبلاً نصاب درسی ایجاد شده است.");
-
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable, cancellationToken);
-
-        var curriculum = new CurriculumPlan(name, year);
-        curriculum.MakeDraft();
-
-        _db.CurriculumPlans.Add(curriculum);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        // نسخه جدید از نصاب فعال و تأییدشده کاپی می‌شود.
-        var sourceCurriculum = await _db.CurriculumPlans
-            .AsNoTracking()
-            .Where(c => c.IsActive && c.IsApproved)
-            .OrderByDescending(c => c.CreatedAtUtc)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (sourceCurriculum is not null)
-        {
-            var entries = await _db.GradeSubjects
-                .AsNoTracking()
-                .Where(gs => gs.CurriculumPlanId == sourceCurriculum.Id)
-                .ToListAsync(cancellationToken);
-
-            foreach (var entry in entries)
-            {
-                var copy = new GradeSubject(
-                    curriculum.Id,
-                    entry.SubjectId,
-                    entry.GradeNumber,
-                    entry.WeeklyHours);
-
-                if (!entry.IsActive)
-                    copy.Deactivate();
-
-                _db.GradeSubjects.Add(copy);
-            }
-
-            await _db.SaveChangesAsync(cancellationToken);
-        }
-
-        await transaction.CommitAsync(cancellationToken);
-
-        var count = await _db.GradeSubjects.CountAsync(
-            gs => gs.CurriculumPlanId == curriculum.Id,
-            cancellationToken);
-
-        return new CurriculumPlanResponse(
-            curriculum.Id,
-            curriculum.Name,
-            curriculum.EffectiveFromAcademicYear,
-            curriculum.IsActive,
-            curriculum.IsApproved,
-            curriculum.CreatedAtUtc,
-            count);
-    }
-
-    public async Task CreateDraftForAcademicYearAsync(
-        string academicYearName,
-        CancellationToken cancellationToken)
-    {
-        var year = academicYearName.Trim();
-
-        if (await _db.CurriculumPlans.AnyAsync(
-                c => c.EffectiveFromAcademicYear == year,
-                cancellationToken))
-            throw new InvalidOperationException(
-                "برای این سال تعلیمی قبلاً نصاب درسی ایجاد شده است.");
-
-        var source = await _db.CurriculumPlans
-            .Where(c => c.IsActive && c.IsApproved)
-            .OrderByDescending(c => c.CreatedAtUtc)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        var draft = new CurriculumPlan(
-            $"نصاب درسی سال {year}", year);
-        draft.MakeDraft();
-
-        _db.CurriculumPlans.Add(draft);
-
-        if (source is not null)
-        {
-            var entries = await _db.GradeSubjects
-                .AsNoTracking()
-                .Where(gs => gs.CurriculumPlanId == source.Id)
-                .ToListAsync(cancellationToken);
-
-            foreach (var entry in entries)
-            {
-                var copy = new GradeSubject(
-                    draft.Id,
-                    entry.SubjectId,
-                    entry.GradeNumber,
-                    entry.WeeklyHours);
-
-                if (!entry.IsActive)
-                    copy.Deactivate();
-
-                _db.GradeSubjects.Add(copy);
-            }
-        }
-
-        await _db.SaveChangesAsync(cancellationToken);
-    }
-
-    public async Task ActivateCurriculumAsync(
-        Guid curriculumId,
-        CancellationToken cancellationToken)
-    {
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable, cancellationToken);
-
-        var curriculum = await _db.CurriculumPlans.FirstOrDefaultAsync(
-            c => c.Id == curriculumId, cancellationToken);
-
-        if (curriculum is null)
-            throw new KeyNotFoundException("نصاب درسی موردنظر پیدا نشد.");
-
-        // برای فعال‌سازی، هر ۱۲ صنف باید مضمون فعال داشته باشند.
-        var gradeTotals = await _db.GradeSubjects
-            .Where(gs => gs.CurriculumPlanId == curriculumId && gs.IsActive)
-            .GroupBy(gs => gs.GradeNumber)
-            .Select(group => new
-            {
-                GradeNumber = group.Key,
-                TotalHours = group.Sum(gs => gs.WeeklyHours)
-            })
-            .ToListAsync(cancellationToken);
-
-        var availableGrades = gradeTotals
-            .Select(g => g.GradeNumber)
-            .ToHashSet();
-
-        var missingGrades = Enumerable.Range(1, 12)
-            .Where(grade => !availableGrades.Contains(grade))
-            .ToList();
-
-        if (missingGrades.Count > 0)
-            throw new InvalidOperationException(
-                $"برای صنف‌های {string.Join("، ", missingGrades)} مضمون فعال ثبت نشده است.");
-
-        // ظرفیت هفتگی بر اساس شش روز درسی:
-        // صنف‌های ۱ تا ۳: ۲۴ ساعت؛ صنف‌های ۴ تا ۶: ۳۰ ساعت؛ صنف‌های ۷ تا ۱۲: ۳۶ ساعت.
-        var invalidGrades = gradeTotals
-            .Where(g => g.TotalHours != GetExpectedWeeklyHours(g.GradeNumber))
-            .ToList();
-
-        if (invalidGrades.Count > 0)
-        {
-            var details = string.Join(
-                "، ",
-                invalidGrades.Select(g =>
-                    $"صنف {g.GradeNumber}: {g.TotalHours} ساعت (مورد انتظار: {GetExpectedWeeklyHours(g.GradeNumber)} ساعت)"));
-
-            throw new InvalidOperationException(
-                $"مجموع ساعات هفتگی نصاب با ظرفیت درسی صنف‌ها مطابقت ندارد: {details}.");
-        }
-
-        var previouslyApprovedPlanExists = await _db.CurriculumPlans
-            .AnyAsync(c => c.EffectiveFromAcademicYear == curriculum.EffectiveFromAcademicYear &&
-                           c.IsApproved && c.Id != curriculumId,
-                cancellationToken);
-
-        if (previouslyApprovedPlanExists)
-            throw new InvalidOperationException(
-                "برای این سال تعلیمی قبلاً یک نصاب تأیید شده است؛ تأیید نصاب جایگزین از مسیر عادی مجاز نیست.");
-
-        // تأیید و فعال‌سازی هم‌زمان انجام می‌شود.
-        curriculum.ApproveAndActivate();
-
-        await _db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
     }
 
     private static int GetExpectedWeeklyHours(int gradeNumber)
@@ -389,92 +207,4 @@ public sealed class CurriculumManagementService
         ).ToListAsync(cancellationToken);
     }
 
-    public async Task<GradeSubjectResponse> SetGradeSubjectAsync(
-        Guid curriculumId,
-        int gradeNumber,
-        Guid subjectId,
-        int weeklyHours,
-        CancellationToken cancellationToken)
-    {
-        if (gradeNumber < 1 || gradeNumber > 12)
-            throw new ArgumentOutOfRangeException(
-                nameof(gradeNumber), "شماره صنف باید بین ۱ تا ۱۲ باشد.");
-
-        if (weeklyHours < 1 || weeklyHours > 40)
-            throw new ArgumentOutOfRangeException(
-                nameof(weeklyHours), "ساعات هفتگی باید بین ۱ تا ۴۰ باشد.");
-
-        var curriculum = await _db.CurriculumPlans.FirstOrDefaultAsync(
-            c => c.Id == curriculumId, cancellationToken);
-
-        if (curriculum is null)
-            throw new KeyNotFoundException("نصاب درسی موردنظر پیدا نشد.");
-
-        curriculum.EnsureEditable();
-
-        var subject = await _db.Subjects.FirstOrDefaultAsync(
-            s => s.Id == subjectId, cancellationToken);
-
-        if (subject is null || !subject.IsActive)
-            throw new KeyNotFoundException("مضمون فعال موردنظر پیدا نشد.");
-
-        var entry = await _db.GradeSubjects.FirstOrDefaultAsync(
-            gs => gs.CurriculumPlanId == curriculumId
-                  && gs.GradeNumber == gradeNumber
-                  && gs.SubjectId == subjectId,
-            cancellationToken);
-
-        if (entry is null)
-        {
-            entry = new GradeSubject(
-                curriculumId, subjectId, gradeNumber, weeklyHours);
-
-            _db.GradeSubjects.Add(entry);
-        }
-        else
-        {
-            entry.ChangeWeeklyHours(weeklyHours);
-            entry.Activate();
-        }
-
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return new GradeSubjectResponse(
-            entry.Id,
-            entry.CurriculumPlanId,
-            entry.SubjectId,
-            subject.Code,
-            subject.Name,
-            entry.GradeNumber,
-            entry.WeeklyHours,
-            entry.IsActive);
-    }
-
-    public async Task DeactivateGradeSubjectAsync(
-        Guid curriculumId,
-        int gradeNumber,
-        Guid subjectId,
-        CancellationToken cancellationToken)
-    {
-        var curriculum = await _db.CurriculumPlans.FirstOrDefaultAsync(
-            c => c.Id == curriculumId, cancellationToken);
-
-        if (curriculum is null)
-            throw new KeyNotFoundException("نصاب درسی موردنظر پیدا نشد.");
-
-        curriculum.EnsureEditable();
-
-        var entry = await _db.GradeSubjects.FirstOrDefaultAsync(
-            gs => gs.CurriculumPlanId == curriculumId
-                  && gs.GradeNumber == gradeNumber
-                  && gs.SubjectId == subjectId,
-            cancellationToken);
-
-        if (entry is null)
-            throw new KeyNotFoundException(
-                "مضمون موردنظر در این صنف ثبت نشده است.");
-
-        entry.Deactivate();
-        await _db.SaveChangesAsync(cancellationToken);
-    }
 }

@@ -1,0 +1,35 @@
+namespace HamrahSchool.Core.Enums;
+
+public enum TimetableReadinessIssueCode
+{
+    MissingTimetableSettings = 1,
+    MissingShift = 2,
+    MissingPeriod = 3,
+    MissingBreak = 4,
+    MissingShiftAssignment = 5,
+    DuplicateShiftAssignment = 6,
+    MissingSupervisor = 7,
+    DuplicateSupervisor = 8,
+    InvalidSupervisorPeriodOne = 9,
+    MissingSupervisorEntry = 10,
+    MissingPrimaryClassroomAssignment = 11,
+    MissingTeacherAssignment = 12,
+    InvalidPrimaryGradeSource = 13,
+    InvalidUpperGradeSource = 14,
+    TeacherCapacityExceeded = 15,
+    TeacherClockConflict = 16,
+    SectionClockConflict = 17,
+    GradeSubjectHoursNotSatisfied = 18,
+    GradeSubjectHoursExceeded = 19,
+    SectionShiftMismatch = 20,
+    PeriodShiftMismatch = 21,
+    BreakPeriodOverlap = 22,
+    InvalidAcademicYearStatus = 23,
+    InvalidVersionLifecycle = 24,
+    TimetableModelInvalid = 25,
+    GenerationTimeout = 26,
+    MissingTeacherCapacity = 27,
+    InvalidTeacherCapacity = 28,
+    SourceFingerprintMismatch = 29,
+    MissingCurriculumPlan = 30
+}

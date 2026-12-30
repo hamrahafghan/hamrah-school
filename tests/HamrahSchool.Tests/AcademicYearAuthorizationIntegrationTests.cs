@@ -163,7 +163,7 @@ public sealed class AcademicYearAuthorizationIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Principal_CanCloseDeactivateAndReopenOwnYear_ButCannotChangeAnotherSchoolYear()
+    public async Task ClosedYear_CannotBeReopenedByAnyRoleOrChanged()
     {
         var activate = await _client.PatchAsync(
             $"/api/schools/{_schoolId}/academic-years/{_academicYearId}/activate", null);
@@ -175,13 +175,35 @@ public sealed class AcademicYearAuthorizationIntegrationTests : IAsyncLifetime
 
         var reopen = await _client.PatchAsJsonAsync(
             $"/api/schools/{_schoolId}/academic-years/{_academicYearId}/reopen", new { Reason = "test" });
-        Assert.Equal(HttpStatusCode.OK, reopen.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, reopen.StatusCode);
+
+        var reactivate = await _client.PatchAsync(
+            $"/api/schools/{_schoolId}/academic-years/{_academicYearId}/activate", null);
+        Assert.Equal(HttpStatusCode.BadRequest, reactivate.StatusCode);
+
+        var changeDates = await _client.PutAsJsonAsync(
+            $"/api/schools/{_schoolId}/academic-years/{_academicYearId}/dates",
+            new { StartDate = new DateOnly(2026, 3, 22), EndDate = new DateOnly(2027, 3, 21) });
+        Assert.Equal(HttpStatusCode.BadRequest, changeDates.StatusCode);
 
         var deactivate = await _client.PatchAsJsonAsync(
             $"/api/schools/{_schoolId}/academic-years/{_academicYearId}/deactivate", new { Reason = "test" });
-        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, deactivate.StatusCode);
 
-        foreach (var operation in new[] { "close", "deactivate", "reopen" })
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<SchoolDbContext>();
+            var year = await db.AcademicYears.SingleAsync(x => x.Id == _academicYearId);
+            Assert.Equal(HamrahSchool.Core.Enums.AcademicYearStatus.Closed, year.Status);
+        }
+
+        SetActor(_systemAdminId);
+        var adminReopen = await _client.PatchAsJsonAsync(
+            $"/api/schools/{_schoolId}/academic-years/{_academicYearId}/reopen", new { Reason = "admin attempt" });
+        Assert.Equal(HttpStatusCode.NotFound, adminReopen.StatusCode);
+
+        SetActor(_principalId);
+        foreach (var operation in new[] { "close", "deactivate" })
         {
             var response = await _client.PatchAsJsonAsync(
                 $"/api/schools/{_otherSchoolId}/academic-years/{_otherAcademicYearId}/{operation}",

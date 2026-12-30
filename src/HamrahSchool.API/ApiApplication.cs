@@ -1,8 +1,10 @@
 using HamrahSchool.API.Middleware;
 using HamrahSchool.API.Authorization;
 using HamrahSchool.API.Services;
+using HamrahSchool.Core.Services;
 using HamrahSchool.Infrastructure.Data;
 using HamrahSchool.Infrastructure.Identity;
+using HamrahSchool.Infrastructure.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
@@ -99,6 +101,9 @@ public static class ApiApplication
         builder.Services.AddScoped<SubjectMarkSheetService>();
         builder.Services.AddScoped<SubjectMarkSheetAccessService>();
         builder.Services.AddScoped<CurriculumManagementService>();
+        builder.Services.AddScoped<
+            ICurriculumPlanManagementService,
+            CurriculumPlanManagementService>();
         builder.Services.AddScoped<SchoolMembershipService>();
         builder.Services.AddScoped<UserManagementService>();
         builder.Services.AddScoped<SchoolAccessService>();

@@ -89,25 +89,32 @@ public class AcademicYearTests
     }
 
     [Fact]
-    public void Reopen_ClosedYear_ShouldChangeStatusToActive()
+    public void ClosedYear_CannotChangeDates()
     {
         var year = CreateYear();
         year.Activate();
         year.Close();
 
-        year.Reopen();
-
-        Assert.Equal(AcademicYearStatus.Active, year.Status);
-        Assert.True(year.IsActive);
-    }
-
-    [Fact]
-    public void Reopen_UpcomingYear_ShouldThrowException()
-    {
-        var year = CreateYear();
+        Assert.Throws<InvalidOperationException>(
+            () => year.ChangeDates(
+                new DateOnly(2026, 3, 22),
+                new DateOnly(2027, 3, 21)));
 
         Assert.Throws<InvalidOperationException>(
-            () => year.Reopen());
+            () => year.ChangeCalendarDates(
+                new DateOnly(2026, 3, 22),
+                new DateOnly(2026, 10, 1),
+                new DateOnly(2026, 10, 2),
+                new DateOnly(2026, 10, 10),
+                new DateOnly(2026, 11, 1),
+                new DateOnly(2026, 11, 5),
+                new DateOnly(2027, 1, 1),
+                new DateOnly(2027, 1, 5),
+                new DateOnly(2027, 3, 21)));
+
+        Assert.Equal(new DateOnly(2026, 3, 21), year.StartDate);
+        Assert.Equal(new DateOnly(2027, 3, 20), year.ClosureDate);
+        Assert.Equal(AcademicYearStatus.Closed, year.Status);
     }
 
     [Fact]

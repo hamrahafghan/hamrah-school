@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Data/NormalizationTest-15.1.0.txt.gz"
+                      LogicalName="HamrahSchool.Tests.Data.NormalizationTest-15.1.0.txt.gz" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\HamrahSchool.Core\HamrahSchool.Core.csproj" />
     <ProjectReference Include="..\..\src\HamrahSchool.API\HamrahSchool.API.csproj" />
   </ItemGroup>

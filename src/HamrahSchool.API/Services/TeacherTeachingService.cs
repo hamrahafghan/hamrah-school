@@ -1,5 +1,6 @@
 using HamrahSchool.API.Contracts.TeacherTeaching;
 using HamrahSchool.Core.Entities;
+using HamrahSchool.Core.Enums;
 using HamrahSchool.Infrastructure.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -237,7 +238,8 @@ public sealed class TeacherTeachingService
 
         await EnsureCurriculumMatchesAcademicYearAsync(
             gradeSubject.CurriculumPlanId,
-            year.Name,
+            year.Id,
+            year.SchoolId,
             cancellationToken);
 
         var subject = await _db.Subjects.FirstOrDefaultAsync(
@@ -369,7 +371,8 @@ public sealed class TeacherTeachingService
 
         await EnsureCurriculumMatchesAcademicYearAsync(
             request.CurriculumPlanId,
-            year.Name,
+            year.Id,
+            year.SchoolId,
             cancellationToken);
 
         var gradeSubjects = await (
@@ -598,25 +601,22 @@ public sealed class TeacherTeachingService
 
     private async Task EnsureCurriculumMatchesAcademicYearAsync(
         Guid curriculumPlanId,
-        string academicYearName,
+        Guid academicYearId,
+        Guid schoolId,
         CancellationToken cancellationToken)
     {
         var curriculum = await _db.CurriculumPlans
             .AsNoTracking()
             .FirstOrDefaultAsync(
-                x => x.Id == curriculumPlanId,
+                x => x.Id == curriculumPlanId &&
+                     x.AcademicYearId == academicYearId &&
+                     x.SchoolId == schoolId,
                 cancellationToken);
 
-        if (curriculum is null || !curriculum.IsActive || !curriculum.IsApproved)
+        if (curriculum is null ||
+            curriculum.Status != CurriculumPlanStatus.Approved)
             throw new InvalidOperationException(
-                "نصاب درسی باید موجود، فعال و تأییدشده باشد.");
-
-        if (!string.Equals(
-                curriculum.EffectiveFromAcademicYear.Trim(),
-                academicYearName.Trim(),
-                StringComparison.Ordinal))
-            throw new InvalidOperationException(
-                "سال مؤثر نصاب درسی با سال تعلیمی انتخاب‌شده مطابقت ندارد.");
+                "نصاب درسی باید متعلق به همین مکتب و سال و تأییدشده باشد.");
     }
 
     private static bool IsSqliteAssignmentConflict(Exception exception)

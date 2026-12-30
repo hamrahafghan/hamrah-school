@@ -137,7 +137,10 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                     b.HasIndex("SchoolId", "Name")
                         .IsUnique();
 
-                    b.ToTable("AcademicYears", (string)null);
+                    b.ToTable("AcademicYears", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AcademicYears_Status", "\"Status\" BETWEEN 1 AND 4");
+                        });
                 });
 
             modelBuilder.Entity("HamrahSchool.Core.Entities.AcademicYearStatusHistory", b =>
@@ -185,6 +188,9 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("CurriculumPlanId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("GradeId")
                         .HasColumnType("TEXT");
 
@@ -197,6 +203,9 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CurriculumPlanId")
+                        .HasDatabaseName("IX_ClassSections_CurriculumPlanId");
 
                     b.HasIndex("GradeId");
 
@@ -212,6 +221,15 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("AcademicYearId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ApprovedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("CopiedFromPlanId")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("TEXT");
 
@@ -220,26 +238,64 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("IsApproved")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasDefaultValue(false);
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("PreviousVersionPlanId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RejectedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SchoolId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime?>("SubmittedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("SupersededAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("SupersededByPlanId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("VersionNumber")
+                        .HasColumnType("INTEGER");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("EffectiveFromAcademicYear")
-                        .IsUnique()
-                        .HasFilter("\"IsApproved\" = 1");
+                    b.HasIndex("CopiedFromPlanId");
 
-                    b.ToTable("CurriculumPlans", (string)null);
+                    b.HasIndex("PreviousVersionPlanId");
+
+                    b.HasIndex("SupersededByPlanId");
+
+                    b.HasIndex("SchoolId", "AcademicYearId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CurriculumPlans_OneApprovedPerSchoolYear")
+                        .HasFilter("\"Status\" = 2 AND \"SchoolId\" IS NOT NULL AND \"AcademicYearId\" IS NOT NULL");
+
+                    b.HasIndex("SchoolId", "AcademicYearId", "VersionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CurriculumPlans_School_Year_Version");
+
+                    b.ToTable("CurriculumPlans", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CurriculumPlans_Lineage", "(\"PreviousVersionPlanId\" IS NULL OR \"PreviousVersionPlanId\" <> \"Id\") AND (\"CopiedFromPlanId\" IS NULL OR \"CopiedFromPlanId\" <> \"Id\") AND (\"SupersededByPlanId\" IS NULL OR \"SupersededByPlanId\" <> \"Id\") AND (\"PreviousVersionPlanId\" IS NULL OR \"CopiedFromPlanId\" IS NULL) AND (\"SchoolId\" IS NULL OR ((\"PreviousVersionPlanId\" IS NULL AND \"VersionNumber\" = 1) OR (\"PreviousVersionPlanId\" IS NOT NULL AND \"VersionNumber\" >= 2)) )");
+
+                            t.HasCheckConstraint("CK_CurriculumPlans_ScopeVersion", "(\"SchoolId\" IS NULL AND \"AcademicYearId\" IS NULL AND \"VersionNumber\" IS NULL) OR (\"SchoolId\" IS NOT NULL AND \"AcademicYearId\" IS NOT NULL AND \"VersionNumber\" IS NOT NULL AND \"VersionNumber\" >= 1)");
+
+                            t.HasCheckConstraint("CK_CurriculumPlans_Status", "\"Status\" BETWEEN 0 AND 4");
+
+                            t.HasCheckConstraint("CK_CurriculumPlans_StatusFields", "(\"Status\" = 0 OR (\"SchoolId\" IS NOT NULL AND \"AcademicYearId\" IS NOT NULL AND \"VersionNumber\" >= 1 AND \"SubmittedAtUtc\" IS NOT NULL)) AND (\"Status\" NOT IN (2, 4) OR \"ApprovedAtUtc\" IS NOT NULL) AND (\"Status\" = 3 OR \"RejectedAtUtc\" IS NULL) AND (\"Status\" <> 3 OR \"RejectedAtUtc\" IS NOT NULL) AND (\"Status\" = 4 OR (\"SupersededAtUtc\" IS NULL AND \"SupersededByPlanId\" IS NULL)) AND (\"Status\" <> 4 OR (\"SupersededAtUtc\" IS NOT NULL AND \"SupersededByPlanId\" IS NOT NULL)) AND (\"Status\" IN (2, 4) OR \"ApprovedAtUtc\" IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("HamrahSchool.Core.Entities.Grade", b =>
@@ -294,7 +350,12 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                     b.HasIndex("CurriculumPlanId", "GradeNumber", "SubjectId")
                         .IsUnique();
 
-                    b.ToTable("GradeSubjects", (string)null);
+                    b.ToTable("GradeSubjects", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GradeSubjects_GradeNumber", "\"GradeNumber\" BETWEEN 1 AND 12");
+
+                            t.HasCheckConstraint("CK_GradeSubjects_WeeklyHours", "\"WeeklyHours\" BETWEEN 1 AND 40");
+                        });
                 });
 
             modelBuilder.Entity("HamrahSchool.Core.Entities.MembershipRole", b =>
@@ -1206,6 +1267,78 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                     b.ToTable("TeacherSubjectSpecialties", (string)null);
                 });
 
+            modelBuilder.Entity("HamrahSchool.Core.ValueObjects.CurriculumPlanAuditEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("AcademicYearId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AfterHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BeforeHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ChangeSetJson")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CorrelationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("EventType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("FromStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("OccurredAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SchoolId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ToStatus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("VersionNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CorrelationId")
+                        .HasDatabaseName("IX_CurriculumPlanAuditEvents_Correlation");
+
+                    b.HasIndex("PlanId", "OccurredAtUtc")
+                        .HasDatabaseName("IX_CurriculumPlanAuditEvents_Plan_Occurred");
+
+                    b.HasIndex("SchoolId", "AcademicYearId");
+
+                    b.ToTable("CurriculumPlanAuditEvents", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CurriculumPlanAuditEvents_EventType", "\"EventType\" BETWEEN 0 AND 6");
+
+                            t.HasCheckConstraint("CK_CurriculumPlanAuditEvents_Reason", "length(trim(\"Reason\")) > 0");
+
+                            t.HasCheckConstraint("CK_CurriculumPlanAuditEvents_Status", "(\"FromStatus\" IS NULL OR \"FromStatus\" BETWEEN 0 AND 4) AND \"ToStatus\" BETWEEN 0 AND 4");
+                        });
+                });
+
             modelBuilder.Entity("HamrahSchool.Infrastructure.Identity.ApplicationRole", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1434,11 +1567,45 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("HamrahSchool.Core.Entities.CurriculumPlan", null)
+                        .WithMany()
+                        .HasForeignKey("CurriculumPlanId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("HamrahSchool.Core.Entities.Grade", null)
                         .WithMany()
                         .HasForeignKey("GradeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("HamrahSchool.Core.Entities.CurriculumPlan", b =>
+                {
+                    b.HasOne("HamrahSchool.Core.Entities.CurriculumPlan", null)
+                        .WithMany()
+                        .HasForeignKey("CopiedFromPlanId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HamrahSchool.Core.Entities.CurriculumPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousVersionPlanId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HamrahSchool.Core.Entities.School", null)
+                        .WithMany()
+                        .HasForeignKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HamrahSchool.Core.Entities.CurriculumPlan", null)
+                        .WithMany()
+                        .HasForeignKey("SupersededByPlanId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HamrahSchool.Core.Entities.AcademicYear", null)
+                        .WithMany()
+                        .HasForeignKey("SchoolId", "AcademicYearId")
+                        .HasPrincipalKey("SchoolId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("HamrahSchool.Core.Entities.GradeSubject", b =>
@@ -1727,6 +1894,28 @@ namespace HamrahSchool.Infrastructure.Data.Migrations
                     b.HasOne("HamrahSchool.Core.Entities.Teacher", null)
                         .WithMany()
                         .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HamrahSchool.Core.ValueObjects.CurriculumPlanAuditEvent", b =>
+                {
+                    b.HasOne("HamrahSchool.Core.Entities.CurriculumPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HamrahSchool.Core.Entities.School", null)
+                        .WithMany()
+                        .HasForeignKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("HamrahSchool.Core.Entities.AcademicYear", null)
+                        .WithMany()
+                        .HasForeignKey("SchoolId", "AcademicYearId")
+                        .HasPrincipalKey("SchoolId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
